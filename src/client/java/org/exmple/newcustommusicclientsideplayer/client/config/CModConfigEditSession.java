@@ -20,12 +20,27 @@ public final class CModConfigEditSession {
         return this.draft;
     }
 
+    public void acceptMenuShortcutSettings(CModConfig current) {
+        if (this.draft.useModHotkeysInMenu() == this.applied.useModHotkeysInMenu()) {
+            this.draft = this.draft.withUseModHotkeysInMenu(current.useModHotkeysInMenu());
+        }
+        if (this.draft.playbackVolumePercent() == this.applied.playbackVolumePercent()) {
+            this.draft = this.draft.withPlaybackVolumePercent(current.playbackVolumePercent());
+        }
+        this.applied = this.applied.withUseModHotkeysInMenu(current.useModHotkeysInMenu())
+            .withPlaybackVolumePercent(current.playbackVolumePercent());
+    }
+
     public boolean isDirty() {
         return !this.draft.equals(this.applied);
     }
 
     public void setKeepPlayingInGameMenu(boolean enabled) {
         this.draft = this.draft.withKeepPlayingInGameMenu(enabled);
+    }
+
+    public void setUseModHotkeysInMenu(boolean enabled) {
+        this.draft = this.draft.withUseModHotkeysInMenu(enabled);
     }
 
     public void setCheckForUpdates(boolean enabled) {

@@ -3,6 +3,9 @@ package org.exmple.newcustommusicclientsideplayer.mixin.client;
 import com.mojang.blaze3d.audio.Channel;
 import com.mojang.blaze3d.audio.SoundBuffer;
 import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.ChannelAccess;
@@ -36,6 +39,12 @@ public abstract class ChannelHandleCancellationMixin implements CCancellableChan
 
     @Unique
     private boolean newcustommusicclientsideplayer$started;
+
+    @Unique
+    private Executor newcustommusicclientsideplayer$streamRefillExecutor;
+
+    @Unique
+    private boolean newcustommusicclientsideplayer$streamRefillPending;
 
     @Unique
     private final AtomicBoolean newcustommusicclientsideplayer$releaseRequested = new AtomicBoolean();
@@ -86,6 +95,10 @@ public abstract class ChannelHandleCancellationMixin implements CCancellableChan
                 return;
             }
             channel.attachBufferStream(stream);
+            if (newcustommusicclientsideplayer$managedSound != null) {
+                newcustommusicclientsideplayer$streamRefillExecutor = CompletableFuture.delayedExecutor(
+                        100, TimeUnit.MILLISECONDS, this::newcustommusicclientsideplayer$execute);
+            }
             newcustommusicclientsideplayer$prepared = true;
             newcustommusicclientsideplayer$startOrResume();
         });
@@ -126,6 +139,38 @@ public abstract class ChannelHandleCancellationMixin implements CCancellableChan
             newcustommusicclientsideplayer$started = true;
         } else {
             channel.unpause();
+        }
+        newcustommusicclientsideplayer$scheduleStreamRefill();
+    }
+
+    @Unique
+    private void newcustommusicclientsideplayer$scheduleStreamRefill() {
+        if (newcustommusicclientsideplayer$streamRefillExecutor != null
+                && !newcustommusicclientsideplayer$streamRefillPending) {
+            newcustommusicclientsideplayer$streamRefillPending = true;
+            newcustommusicclientsideplayer$streamRefillExecutor.execute(this::newcustommusicclientsideplayer$refillStream);
+        }
+    }
+
+    @Unique
+    private void newcustommusicclientsideplayer$refillStream() {
+        newcustommusicclientsideplayer$streamRefillPending = false;
+        if (newcustommusicclientsideplayer$cancelled || channel == null
+                || newcustommusicclientsideplayer$managedSound.isPlaybackPaused() || channel.stopped()) {
+            return;
+        }
+        if (channel.playing()) {
+            channel.updateStream();
+        }
+        newcustommusicclientsideplayer$scheduleStreamRefill();
+    }
+
+    @Inject(method = "release", at = @At("HEAD"))
+    private void newcustommusicclientsideplayer$recordFinishedTrack(CallbackInfo ci) {
+        CManagedSoundInstance sound = newcustommusicclientsideplayer$managedSound;
+        if (sound != null && newcustommusicclientsideplayer$started && !newcustommusicclientsideplayer$cancelled
+                && !sound.isPlaybackPaused() && channel != null && channel.stopped()) {
+            sound.markFinishedNaturally();
         }
     }
 

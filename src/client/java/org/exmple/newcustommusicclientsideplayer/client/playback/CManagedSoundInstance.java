@@ -16,6 +16,15 @@ public final class CManagedSoundInstance extends SimpleSoundInstance {
     private CTrackSourceType trackSource =
         CTrackSourceType.SOUND_EVENT;
     private volatile boolean playbackPaused;
+    private volatile boolean finishedNaturally;
+
+    public void markFinishedNaturally() {
+        finishedNaturally = true;
+    }
+
+    boolean finishedNaturally() {
+        return finishedNaturally;
+    }
 
     void setTrackSource(CTrackSourceType type) {
         trackSource = type;

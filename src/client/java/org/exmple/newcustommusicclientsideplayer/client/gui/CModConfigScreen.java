@@ -35,6 +35,8 @@ public final class CModConfigScreen extends Screen {
         Component.translatable("screen.custommusicclientsideplayer.mod_config.title");
     private static final Component KEEP_PLAYING_IN_GAME_MENU =
         Component.translatable("screen.custommusicclientsideplayer.mod_config.keep_playing_in_game_menu");
+    private static final Component USE_MOD_HOTKEYS_IN_MENU =
+        Component.translatable("screen.custommusicclientsideplayer.mod_config.use_mod_hotkeys_in_menu");
     private static final Component KEEP_PLAYING_IN_GAME_MENU_TOOLTIP =
         Component.translatable("screen.custommusicclientsideplayer.mod_config.keep_playing_in_game_menu.tooltip");
     private static final Component CHECK_FOR_UPDATES =
@@ -140,6 +142,7 @@ public final class CModConfigScreen extends Screen {
 
     private StringWidget saveErrorWidget;
     private CycleButton<Boolean> keepPlayingInGameMenuButton;
+    private CycleButton<Boolean> useModHotkeysInMenuButton;
     private CycleButton<CTrackSourceType> trackSourceButton;
     private CycleButton<Boolean> checkForUpdatesButton;
     private CycleButton<CNowPlayingToastMode> nowPlayingToastButton;
@@ -245,6 +248,17 @@ public final class CModConfigScreen extends Screen {
                 .withTooltip(enabled -> Tooltip.create(KEEP_PLAYING_IN_GAME_MENU_TOOLTIP))
                 .create(0, 0, OPTION_WIDTH, 20, KEEP_PLAYING_IN_GAME_MENU, (button, enabled) -> {
                     this.editSession.setKeepPlayingInGameMenu(enabled);
+                    this.clearSaveError();
+                    this.updateButtonStates();
+                })
+        );
+        this.useModHotkeysInMenuButton = rows.addChild(
+            CycleButton.onOffBuilder(this.editSession.draft().useModHotkeysInMenu())
+                .withTooltip(enabled -> Tooltip.create(Component.translatable(
+                    "screen.custommusicclientsideplayer.mod_config.use_mod_hotkeys_in_menu.tooltip",
+                    NewcustommusicclientsideplayerClient.menuHotkeyToggleLabel())))
+                .create(0, 0, OPTION_WIDTH, 20, USE_MOD_HOTKEYS_IN_MENU, (button, enabled) -> {
+                    this.editSession.setUseModHotkeysInMenu(enabled);
                     this.clearSaveError();
                     this.updateButtonStates();
                 })
@@ -384,14 +398,13 @@ public final class CModConfigScreen extends Screen {
         }
 
         try {
-            this.repository.save(this.editSession.draft());
+            NewcustommusicclientsideplayerClient.saveAndApplyModConfig(this.repository, this.editSession.draft());
         } catch (IOException | RuntimeException exception) {
             this.showSaveError();
             this.updateButtonStates();
             return;
         }
 
-        NewcustommusicclientsideplayerClient.applyModConfig(this.editSession.draft());
         this.editSession.applyDraft();
         this.clearSaveError();
         this.updateButtonStates();
@@ -457,7 +470,7 @@ public final class CModConfigScreen extends Screen {
     }
 
     private void applyImportedConfig(CConfigImportPreview preview) {
-        this.editSession.replaceDraft(preview.compatibleConfig());
+        this.editSession.replaceDraft(preview.compatibleConfig(this.editSession.draft()));
         this.syncOptionWidgets();
         this.clearSaveError();
         this.updateButtonStates();
@@ -626,12 +639,32 @@ public final class CModConfigScreen extends Screen {
         }
     }
 
+    public static void acceptMenuShortcutSettings(Screen screen, CModConfig applied) {
+        Screen parent = screen instanceof CImportMessageScreen message ? message.parentScreen() : screen;
+        if (parent instanceof CModConfigScreen editor) {
+            editor.editSession.acceptMenuShortcutSettings(applied);
+            editor.syncOptionWidgets();
+            editor.updateButtonStates();
+            if (screen instanceof CDiscardChangesWarningScreen warning) {
+                if (editor.editSession.isDirty()) {
+                    warning.replaceListItems(CConfigDiscardChangeFormatter.format(
+                        editor.editSession.applied(), editor.editSession.draft()));
+                } else {
+                    editor.minecraft.gui.setScreen(editor);
+                }
+            }
+        }
+    }
+
     private void syncOptionWidgets() {
         if (this.trackSourceButton != null) {
             this.trackSourceButton.setValue(this.editSession.draft().defaultTrackSource());
         }
         if (this.keepPlayingInGameMenuButton != null) {
             this.keepPlayingInGameMenuButton.setValue(this.editSession.draft().keepPlayingInGameMenu());
+        }
+        if (this.useModHotkeysInMenuButton != null) {
+            this.useModHotkeysInMenuButton.setValue(this.editSession.draft().useModHotkeysInMenu());
         }
         if (this.checkForUpdatesButton != null) {
             this.checkForUpdatesButton.setValue(this.editSession.draft().checkForUpdates());
@@ -656,6 +689,7 @@ public final class CModConfigScreen extends Screen {
         return switch (field) {
             case "defaultTrackSource" -> TRACK_SOURCE;
             case "keepPlayingInGameMenu" -> KEEP_PLAYING_IN_GAME_MENU;
+            case "useModHotkeysInMenu" -> USE_MOD_HOTKEYS_IN_MENU;
             case "checkForUpdates" -> CHECK_FOR_UPDATES;
             case "nowPlayingToastEnabled", "nowPlayingToastMode" -> NOW_PLAYING_TOAST;
             case "nowPlayingFeedbackMode" -> NOW_PLAYING_FEEDBACK;

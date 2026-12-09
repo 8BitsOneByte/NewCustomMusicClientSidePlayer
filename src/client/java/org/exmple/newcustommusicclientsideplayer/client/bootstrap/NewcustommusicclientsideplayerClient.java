@@ -5,11 +5,21 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingContext;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import java.io.IOException;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Objects;
+import org.exmple.newcustommusicclientsideplayer.client.gui.CTransferToast;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.client.input.KeyEvent;
+import org.exmple.newcustommusicclientsideplayer.client.gui.CModConfigScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
@@ -36,7 +46,8 @@ import org.exmple.newcustommusicclientsideplayer.client.update.CUpdateChecker;
 public class NewcustommusicclientsideplayerClient implements ClientModInitializer {
     public static final String MOD_ID = "newcustommusicclientsideplayer";
     private static final int PLAYLIST_ARROW_SKIP_COOLDOWN_TICKS = 5;
-    private static long nextAllowedPlaylistArrowSkipTick;
+    private static int remainingSkipCooldown;
+    private static boolean pendingGameKill;
     private static boolean previousTrackKeyHeld;
     private static boolean nextTrackKeyHeld;
     private static CModConfig modConfig = CModConfig.defaults();
@@ -49,6 +60,20 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
             InputConstants.KEY_Z,
             CUSTOM_KEY_CATEGORY
     );
+    private static final KeyMapping TOGGLE_MENU_HOTKEYS = shiftedBinding(
+            "key.newcustommusicclientsideplayer.toggle_menu_hotkeys", InputConstants.KEY_Z);
+    private static final KeyMapping KILL_SESSION = shiftedBinding(
+            "key.newcustommusicclientsideplayer.kill_session", InputConstants.KEY_Y);
+
+    private static KeyMapping shiftedBinding(String name, int keyCode) {
+        return new KeyMapping(name, keyCode, CUSTOM_KEY_CATEGORY) {
+            @Override
+            public Component getTranslatedKeyMessage() {
+                Component key = super.getTranslatedKeyMessage();
+                return this.isUnbound() ? key : Component.translatable("key.keyboard.left.shift").append(" + ").append(key);
+            }
+        };
+    }
     private static final KeyMapping VOLUME_UP_KEY = new KeyMapping(
             "key.custommusicclientsideplayer.volume_up",
             InputConstants.KEY_UP,
@@ -80,12 +105,43 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
         modConfig = new CModConfigRepository().load();
         CPlaySoundController.setPlaybackVolumePercent(modConfig.playbackVolumePercent());
 
-        KeyMappingHelper.registerKeyMapping(OPEN_PLAYLIST_CONFIG_KEY);
-        KeyMappingHelper.registerKeyMapping(VOLUME_UP_KEY);
-        KeyMappingHelper.registerKeyMapping(VOLUME_DOWN_KEY);
-        KeyMappingHelper.registerKeyMapping(PREVIOUS_TRACK_KEY);
-        KeyMappingHelper.registerKeyMapping(NEXT_TRACK_KEY);
-        KeyMappingHelper.registerKeyMapping(TOGGLE_PAUSE_KEY);
+        KeyMappingHelper.registerKeyMapping(OPEN_PLAYLIST_CONFIG_KEY, plainGameBinding(OPEN_PLAYLIST_CONFIG_KEY, TOGGLE_MENU_HOTKEYS));
+        KeyMappingHelper.registerKeyMapping(TOGGLE_PAUSE_KEY, plainGameBinding(TOGGLE_PAUSE_KEY, KILL_SESSION));
+        KeyMappingHelper.registerKeyMapping(KILL_SESSION, new KeyMappingContext() {
+            public boolean isActive(Minecraft client) {
+                return IN_GAME.isActive(client) && InputConstants.isKeyDown(InputConstants.KEY_LSHIFT);
+            }
+
+            public boolean conflicts(KeyMappingContext other) {
+                return other != KeyMappingContext.of(TOGGLE_PAUSE_KEY) && IN_GAME.conflicts(other);
+            }
+        });
+        KeyMappingHelper.registerKeyMapping(VOLUME_UP_KEY, KeyMappingContext.IN_GAME);
+        KeyMappingHelper.registerKeyMapping(VOLUME_DOWN_KEY, KeyMappingContext.IN_GAME);
+        KeyMappingHelper.registerKeyMapping(PREVIOUS_TRACK_KEY, KeyMappingContext.IN_GAME);
+        KeyMappingHelper.registerKeyMapping(NEXT_TRACK_KEY, KeyMappingContext.IN_GAME);
+
+        KeyMappingHelper.registerKeyMapping(TOGGLE_MENU_HOTKEYS, KeyMappingContext.IN_SCREEN);
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
+            ScreenMouseEvents.allowMouseClick(screen).register((current, event) -> {
+                if (!canUseMenuBindings(client, current)) return true;
+                boolean shifted = InputConstants.isKeyDown(InputConstants.KEY_LSHIFT);
+                if (shifted && TOGGLE_MENU_HOTKEYS.matchesMouse(event)) {
+                    toggleMenuHotkeys(current);
+                    return false;
+                }
+                if (modConfig.useModHotkeysInMenu()) {
+                    if (shifted && KILL_SESSION.matchesMouse(event)) {
+                        killSession(client);
+                        return false;
+                    }
+                    if (TOGGLE_PAUSE_KEY.matchesMouse(event)) {
+                        handleTogglePauseKey(client);
+                        return false;
+                    }
+                }
+                return true;
+            }));
 
         CPlaySoundCommand.register();
         CPauseCommand.register();
@@ -97,10 +153,17 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
         org.exmple.newcustommusicclientsideplayer.client.command.CTrackSourceCommand.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (remainingSkipCooldown > 0) remainingSkipCooldown--;
+            if (pendingGameKill) {
+                pendingGameKill = false;
+                killSession(client);
+            }
             CPlaySoundController.tick(client);
 
             while (OPEN_PLAYLIST_CONFIG_KEY.consumeClick()) {
-                client.gui.setScreen(new CMainConfigScreen(client.gui.screen()));
+                if (client.level != null && client.gui.screen() == null) {
+                    client.gui.setScreen(new CMainConfigScreen(client.gui.screen()));
+                }
             }
 
             while (VOLUME_UP_KEY.consumeClick()) {
@@ -121,12 +184,13 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
                 }
             }
 
+
             while (TOGGLE_PAUSE_KEY.consumeClick()) {
-                handleTogglePauseKey(client);
+                if (client.gui.screen() == null) handleTogglePauseKey(client);
             }
 
             boolean previousDown = PREVIOUS_TRACK_KEY.isDown();
-            if (previousDown && !previousTrackKeyHeld) {
+            if (previousDown && !previousTrackKeyHeld && client.gui.screen() == null) {
                 handlePlaylistArrowSkip(client, -1);
             }
             previousTrackKeyHeld = previousDown;
@@ -134,7 +198,7 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
             }
 
             boolean nextDown = NEXT_TRACK_KEY.isDown();
-            if (nextDown && !nextTrackKeyHeld) {
+            if (nextDown && !nextTrackKeyHeld && client.gui.screen() == null) {
                 handlePlaylistArrowSkip(client, 1);
             }
             nextTrackKeyHeld = nextDown;
@@ -172,18 +236,101 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
         CUpdateChecker.initialize(modConfig.checkForUpdates());
     }
 
+    public static void captureGameKillClick(InputConstants.Key key) {
+        if (KILL_SESSION.matches(key) && KILL_SESSION.consumeClick()) {
+            pendingGameKill = true;
+        }
+    }
+
+    private static KeyMappingContext plainGameBinding(KeyMapping plain, KeyMapping shifted) {
+        return new KeyMappingContext() {
+            public boolean isActive(Minecraft client) {
+                return IN_GAME.isActive(client) && !(InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+                    && KeyMappingHelper.getBoundKeyOf(plain).equals(KeyMappingHelper.getBoundKeyOf(shifted)));
+            }
+
+            public boolean conflicts(KeyMappingContext other) {
+                return other != KeyMappingContext.of(shifted) && IN_GAME.conflicts(other);
+            }
+        };
+    }
+
+    public static Component menuHotkeyToggleLabel() {
+        return TOGGLE_MENU_HOTKEYS.getTranslatedKeyMessage();
+    }
+
+    private static boolean canUseMenuBindings(Minecraft client, Screen screen) {
+        return screen != null && client.gui.overlay() == null
+            && !(screen instanceof KeyBindsScreen bindings && bindings.selectedKey != null);
+    }
+
+    public static boolean handleMenuKey(Minecraft client, Screen screen, KeyEvent event, boolean firstPress) {
+        if (!canUseMenuBindings(client, screen)) return false;
+        boolean shifted = event.hasShiftDown() && InputConstants.isKeyDown(InputConstants.KEY_LSHIFT);
+        boolean toggleChord = shifted && TOGGLE_MENU_HOTKEYS.matches(event);
+        CMenuHotkeyAction action = CMenuHotkeyAction.forPress(event.key(), toggleChord,
+            modConfig.useModHotkeysInMenu(), TOGGLE_PAUSE_KEY.matches(event), shifted && KILL_SESSION.matches(event),
+            screen instanceof TitleScreen && OPEN_PLAYLIST_CONFIG_KEY.matches(event));
+        if (action == CMenuHotkeyAction.PASS) return false;
+        if (firstPress) {
+            switch (action) {
+                case TOGGLE -> toggleMenuHotkeys(screen);
+                case PAUSE -> handleTogglePauseKey(client);
+                case KILL -> killSession(client);
+                case VOLUME_UP, VOLUME_DOWN -> {
+                    int step = CModConfig.PLAYBACK_VOLUME_SHORTCUT_STEP_PERCENT;
+                    showVolumeAdjustFeedback(client, adjustPlaybackVolume(action == CMenuHotkeyAction.VOLUME_UP ? step : -step));
+                    CModConfigScreen.acceptMenuShortcutSettings(screen, modConfig);
+                }
+                case PREVIOUS, NEXT -> handlePlaylistArrowSkip(client, action == CMenuHotkeyAction.PREVIOUS ? -1 : 1);
+                case OPEN -> client.gui.setScreen(new CMainConfigScreen(screen));
+            }
+        }
+        return true;
+    }
+
+    private static void toggleMenuHotkeys(Screen screen) {
+        boolean enabled = !modConfig.useModHotkeysInMenu();
+        CModConfig next = modConfig.withUseModHotkeysInMenu(enabled);
+        try {
+            saveAndApplyModConfig(new CModConfigRepository(), next, false);
+        } catch (IOException | RuntimeException exception) {
+            org.slf4j.LoggerFactory.getLogger(MOD_ID).warn("{}", exception.toString());
+            return;
+        }
+        CModConfigScreen.acceptMenuShortcutSettings(screen, next);
+        String key = "toast.newcustommusicclientsideplayer.hotkeys." + (enabled ? "enabled" : "disabled");
+        CTransferToast.Kind kind = enabled ? CTransferToast.Kind.MENU_HOTKEYS_ENABLED : CTransferToast.Kind.MENU_HOTKEYS_DISABLED;
+        CTransferToast.show(Minecraft.getInstance(), kind, Component.translatable(key),
+            Component.translatable(key + ".detail", menuHotkeyToggleLabel()));
+    }
+
+    public static void saveAndApplyModConfig(CModConfigRepository repository, CModConfig config) throws IOException {
+        saveAndApplyModConfig(repository, config, true);
+    }
+
+    private static void saveAndApplyModConfig(CModConfigRepository repository, CModConfig config, boolean refreshUpdateCheck)
+            throws IOException {
+        repository.save(config);
+        applyModConfig(config, refreshUpdateCheck);
+    }
+
     public static CModConfig getModConfig() {
         return modConfig;
     }
 
     public static void applyModConfig(CModConfig config) {
+        applyModConfig(config, true);
+    }
+
+    private static void applyModConfig(CModConfig config, boolean refreshUpdateCheck) {
         modConfig = Objects.requireNonNull(config, "config");
         modConfigSavePending = false;
         if (modConfig.nowPlayingToastMode() == CNowPlayingToastMode.OFF) {
             CCustomNowPlayingToast.dismiss(Minecraft.getInstance());
         }
         CPlaySoundController.setPlaybackVolumePercent(modConfig.playbackVolumePercent());
-        CUpdateChecker.applyCheckForUpdates(modConfig.checkForUpdates());
+        if (refreshUpdateCheck) CUpdateChecker.applyCheckForUpdates(modConfig.checkForUpdates());
     }
 
     private static CPlaySoundController.VolumeAdjustResult adjustPlaybackVolume(int stepPercent) {
@@ -203,10 +350,6 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
     }
 
     private static void showVolumeAdjustFeedback(Minecraft client, CPlaySoundController.VolumeAdjustResult result) {
-        if (client.player == null) {
-            return;
-        }
-
         Component message;
         switch (result) {
             case UPDATED -> message = Component.translatable("message.custommusicclientsideplayer.current_volume", CPlaySoundController.getPlaybackVolumePercent())
@@ -218,24 +361,43 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
             }
         }
 
-        client.player.sendOverlayMessage(message);
+        playbackFeedback(client, message, false);
     }
 
     private static void handleTogglePauseKey(Minecraft client) {
         CPlaySoundController.PauseResult result = CPlaySoundController.togglePause();
-        if (client.player == null) {
-            return;
-        }
-
         Component message = switch (result) {
             case PAUSED -> Component.translatable("message.newcustommusicclientsideplayer.pause.paused").withStyle(ChatFormatting.RED);
             case RESUMED -> Component.translatable("message.newcustommusicclientsideplayer.pause.resumed").withStyle(ChatFormatting.GREEN);
             case NO_PLAYBACK, NOT_PAUSED -> Component.translatable("message.newcustommusicclientsideplayer.pause.no_playback").withStyle(ChatFormatting.RED);
         };
-        client.player.sendOverlayMessage(message);
-        if (result == CPlaySoundController.PauseResult.PAUSED || result == CPlaySoundController.PauseResult.RESUMED) {
-            client.player.sendSystemMessage(message);
+        playbackFeedback(client, message, result == CPlaySoundController.PauseResult.PAUSED
+            || result == CPlaySoundController.PauseResult.RESUMED);
+    }
+
+    private static void playbackFeedback(Minecraft client, Component message, boolean chat) {
+        if (client.level == null) {
+            CTransferToast.show(client, CTransferToast.Kind.PLAYBACK, message, Component.empty());
+        } else if (client.player != null) {
+            client.player.sendOverlayMessage(message);
+            if (chat) client.player.sendSystemMessage(message);
         }
+    }
+
+    public static boolean killSession(Minecraft client) {
+        if (!CPlaySoundController.hasCurrentSession()) {
+            playbackFeedback(client, Component.translatable("message.newcustommusicclientsideplayer.pause.no_playback")
+                .withStyle(ChatFormatting.RED), false);
+            return false;
+        }
+        CPlaySoundController.stop();
+        if (client.level == null) {
+            CTransferToast.show(client, CTransferToast.Kind.KILL, Component.translatable("toast.newcustommusicclientsideplayer.killed"),
+                Component.translatable("toast.newcustommusicclientsideplayer.killed.detail"));
+        } else {
+            playbackFeedback(client, Component.translatable("message.newcustommusicclientsideplayer.killed").withStyle(ChatFormatting.RED), true);
+        }
+        return true;
     }
 
     private static void handlePlaylistArrowSkip(Minecraft client, int offset) {
@@ -243,21 +405,14 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
             return;
         }
 
-        if (client.level == null) {
-            return;
-        }
-
-        long gameTick = client.level.getGameTime();
-        if (gameTick < nextAllowedPlaylistArrowSkipTick) {
-            return;
-        }
-        nextAllowedPlaylistArrowSkipTick = gameTick + PLAYLIST_ARROW_SKIP_COOLDOWN_TICKS;
+        if (remainingSkipCooldown > 0) return;
+        remainingSkipCooldown = PLAYLIST_ARROW_SKIP_COOLDOWN_TICKS;
 
         boolean loopEnabled = CPlaySoundController.isPlaylistLoopEnabled();
         CPlaySoundController.SkipResult result = CPlaySoundController.skipPlaylistBy(offset);
 
 
-        if (loopEnabled || client.player == null) {
+        if (loopEnabled) {
             return;
         }
 
@@ -265,7 +420,7 @@ public class NewcustommusicclientsideplayerClient implements ClientModInitialize
             Component boundaryMessage = offset < 0
                     ? Component.translatable("message.custommusicclientsideplayer.already_first_track").withStyle(ChatFormatting.RED)
                     : Component.translatable("message.custommusicclientsideplayer.already_last_track").withStyle(ChatFormatting.RED);
-            client.player.sendOverlayMessage(boundaryMessage);
+            playbackFeedback(client, boundaryMessage, false);
         }
     }
 }

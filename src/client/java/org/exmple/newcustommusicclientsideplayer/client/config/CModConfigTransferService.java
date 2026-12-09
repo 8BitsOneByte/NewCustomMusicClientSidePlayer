@@ -29,6 +29,7 @@ public final class CModConfigTransferService {
     private static final String CONFIG_KEY = "config";
     private static final String MOD_ID_KEY = "modId";
     private static final String KEEP_PLAYING_IN_GAME_MENU_KEY = "keepPlayingInGameMenu";
+    private static final String USE_MOD_HOTKEYS_IN_MENU_KEY = "useModHotkeysInMenu";
     private static final String CHECK_FOR_UPDATES_KEY = "checkForUpdates";
     private static final String NOW_PLAYING_TOAST_MODE_KEY = "nowPlayingToastMode";
     private static final String NOW_PLAYING_TOAST_ENABLED_KEY = "nowPlayingToastEnabled";
@@ -137,6 +138,17 @@ public final class CModConfigTransferService {
                 skippedFields.add(KEEP_PLAYING_IN_GAME_MENU_KEY);
             }
         }
+        boolean importsMenuHotkeys = false;
+        if (configObject.has(USE_MOD_HOTKEYS_IN_MENU_KEY)) {
+            JsonElement element = configObject.get(USE_MOD_HOTKEYS_IN_MENU_KEY);
+            if (element instanceof JsonPrimitive primitive && primitive.isBoolean()) {
+                importsMenuHotkeys = true;
+                compatibleConfig = compatibleConfig.withUseModHotkeysInMenu(primitive.getAsBoolean());
+                hasCompatibleSettings = true;
+            } else {
+                skippedFields.add(USE_MOD_HOTKEYS_IN_MENU_KEY);
+            }
+        }
         if (configObject.has(CHECK_FOR_UPDATES_KEY)) {
             JsonElement element = configObject.get(CHECK_FOR_UPDATES_KEY);
             if (element instanceof JsonPrimitive primitive && primitive.isBoolean()) {
@@ -176,11 +188,13 @@ public final class CModConfigTransferService {
                 skippedFields.add(NOW_PLAYING_FEEDBACK_MODE_KEY);
             }
         }
+        boolean importsVolume = false;
         if (configObject.has(PLAYBACK_VOLUME_PERCENT_KEY)) {
             Integer playbackVolumePercent = readPlaybackVolumePercent(
                 configObject.get(PLAYBACK_VOLUME_PERCENT_KEY)
             );
             if (playbackVolumePercent != null) {
+                importsVolume = true;
                 compatibleConfig = compatibleConfig.withPlaybackVolumePercent(playbackVolumePercent);
                 hasCompatibleSettings = true;
             } else {
@@ -205,7 +219,7 @@ public final class CModConfigTransferService {
         return new CConfigImportPreview(
             compatibleConfig,
             !compatibleConfig.equals(currentConfig),
-            skippedFields
+            skippedFields, importsMenuHotkeys, importsVolume
         );
     }
 

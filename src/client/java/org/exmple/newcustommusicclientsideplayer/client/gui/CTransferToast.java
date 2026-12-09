@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -27,33 +28,37 @@ public final class CTransferToast implements Toast {
     private static final int DISPLAY_TIME_MS = 5000;
     private static final String ELLIPSIS = "...";
 
-    private final Kind kind;
+    private Kind kind;
     private Component title;
     private Component description;
+    private int toastWidth;
     private long lastChanged;
     private boolean changed = true;
     private Toast.Visibility wantedVisibility = Toast.Visibility.HIDE;
 
-    private CTransferToast(Kind kind, Component title, Component description) {
-        this.kind = kind;
-        this.title = title;
-        this.description = description;
+    private CTransferToast(Font font, Kind kind, Component title, Component description) {
+        this.reset(font, kind, title, description);
     }
 
     public static void show(Minecraft client, Kind kind, Component title, Component description) {
         ToastManager toastManager = client.gui.toastManager();
-        CTransferToast toast = toastManager.getToast(CTransferToast.class, kind);
+        CTransferToast toast = toastManager.getToast(CTransferToast.class, kind.token());
         if (toast == null) {
-            toastManager.addToast(new CTransferToast(kind, title, description));
+            toastManager.addToast(new CTransferToast(client.font, kind, title, description));
             return;
         }
 
-        toast.reset(title, description);
+        toast.reset(client.font, kind, title, description);
     }
 
-    private void reset(Component title, Component description) {
+    private void reset(Font font, Kind kind, Component title, Component description) {
+        this.kind = kind;
         this.title = title;
         this.description = description;
+        this.toastWidth = switch (this.kind) {
+            case SUCCESS, FAILURE -> WIDTH;
+            default -> Math.max(WIDTH, TEXT_X + 6 + Math.max(font.width(title), font.width(description)));
+        };
         this.changed = true;
     }
 
@@ -78,28 +83,28 @@ public final class CTransferToast implements Toast {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, Font font, long time) {
         graphics.blitSprite(GuiPipeline.TEXTURED, BACKGROUND_SPRITE, 0, 0, this.width(), this.height());
-        graphics.text(font, fitToWidth(font, this.title.getString(), TEXT_WIDTH), TEXT_X, TITLE_Y, this.titleColor(), false);
-        graphics.text(font, fitToWidth(font, this.description.getString(), TEXT_WIDTH), TEXT_X, DESCRIPTION_Y, DESCRIPTION_COLOR, false);
-        graphics.fakeItem(this.icon(), ICON_X, ICON_Y);
+        graphics.text(font, fitToWidth(font, this.title.getString(), this.width() - WIDTH + TEXT_WIDTH), TEXT_X, this.description.getString().isEmpty() ? 12 : TITLE_Y, this.titleColor(), false);
+        graphics.text(font, fitToWidth(font, this.description.getString(), this.width() - WIDTH + TEXT_WIDTH), TEXT_X, DESCRIPTION_Y, DESCRIPTION_COLOR, false);
+        if (Minecraft.getInstance().level == null) {
+            graphics.blit(GuiPipeline.TEXTURED, this.kind.texture, ICON_X, ICON_Y, 0, 0, 16, 16, 16, 16);
+        } else {
+            graphics.fakeItem(new ItemStack(this.kind.item), ICON_X, ICON_Y);
+        }
     }
 
     @Override
     public Object getToken() {
-        return this.kind;
+        return this.kind.token();
     }
 
     @Override
     public int width() {
-        return WIDTH;
+        return this.toastWidth;
     }
 
     @Override
     public int height() {
         return HEIGHT;
-    }
-
-    private ItemStack icon() {
-        return new ItemStack(this.kind == Kind.FAILURE ? Items.BARRIER : Items.WRITTEN_BOOK);
     }
 
     private int titleColor() {
@@ -120,7 +125,23 @@ public final class CTransferToast implements Toast {
     }
 
     public enum Kind {
-        SUCCESS,
-        FAILURE
+        SUCCESS(Items.WRITTEN_BOOK, "item/written_book"),
+        FAILURE(Items.BARRIER, "item/barrier"),
+        MENU_HOTKEYS_ENABLED(Items.STRUCTURE_VOID, "item/structure_void"),
+        MENU_HOTKEYS_DISABLED(Items.BARRIER, "item/barrier"),
+        PLAYBACK(Items.JUKEBOX, "block/jukebox_side"),
+        KILL(Items.COMMAND_BLOCK_MINECART, "item/command_block_minecart");
+
+        final Item item;
+        final Identifier texture;
+
+        Kind(Item item, String texture) {
+            this.item = item;
+            this.texture = Identifier.withDefaultNamespace("textures/" + texture + ".png");
+        }
+
+        Kind token() {
+            return this == MENU_HOTKEYS_DISABLED ? MENU_HOTKEYS_ENABLED : this;
+        }
     }
 }

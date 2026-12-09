@@ -21,6 +21,7 @@ import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType
 public final class CModConfigRepository {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String KEEP_PLAYING_IN_GAME_MENU_KEY = "keepPlayingInGameMenu";
+    private static final String USE_MOD_HOTKEYS_IN_MENU_KEY = "useModHotkeysInMenu";
     private static final String CHECK_FOR_UPDATES_KEY = "checkForUpdates";
     private static final String NOW_PLAYING_TOAST_MODE_KEY = "nowPlayingToastMode";
     private static final String NOW_PLAYING_TOAST_ENABLED_KEY = "nowPlayingToastEnabled";
@@ -87,6 +88,7 @@ public final class CModConfigRepository {
                 CModConfig.DEFAULT_NOW_PLAYING_FEEDBACK_MODE
             ),
             playbackVolumePercent,
+            readBoolean(object, USE_MOD_HOTKEYS_IN_MENU_KEY, CModConfig.DEFAULT_USE_MOD_HOTKEYS_IN_MENU),
             readBoolean(object, KEEP_PLAYING_IN_GAME_MENU_KEY, CModConfig.DEFAULT_KEEP_PLAYING_IN_GAME_MENU),
             readDefaultTrackSource(object)
         );
@@ -138,6 +140,7 @@ public final class CModConfigRepository {
 
         JsonObject root = new JsonObject();
         root.addProperty(KEEP_PLAYING_IN_GAME_MENU_KEY, config.keepPlayingInGameMenu());
+        root.addProperty(USE_MOD_HOTKEYS_IN_MENU_KEY, config.useModHotkeysInMenu());
         root.addProperty(CHECK_FOR_UPDATES_KEY, config.checkForUpdates());
         root.addProperty(NOW_PLAYING_TOAST_MODE_KEY, config.nowPlayingToastMode().name());
         root.addProperty(NOW_PLAYING_FEEDBACK_MODE_KEY, config.nowPlayingFeedbackMode().name());
@@ -158,6 +161,10 @@ public final class CModConfigRepository {
         }
         if (!root.has(KEEP_PLAYING_IN_GAME_MENU_KEY)) {
             root.addProperty(KEEP_PLAYING_IN_GAME_MENU_KEY, config.keepPlayingInGameMenu());
+            migrationNeeded = true;
+        }
+        if (!root.has(USE_MOD_HOTKEYS_IN_MENU_KEY)) {
+            root.addProperty(USE_MOD_HOTKEYS_IN_MENU_KEY, config.useModHotkeysInMenu());
             migrationNeeded = true;
         }
         if (!root.has(CHECK_FOR_UPDATES_KEY)) {

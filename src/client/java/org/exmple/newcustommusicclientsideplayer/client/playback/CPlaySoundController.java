@@ -1,6 +1,7 @@
 package org.exmple.newcustommusicclientsideplayer.client.playback;
 
 import java.util.List;
+import org.exmple.newcustommusicclientsideplayer.client.gui.CTransferToast;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -84,6 +85,10 @@ public final class CPlaySoundController {
 
     public static CManagedSoundInstance currentSoundForLevelChange() {
         return OWNED_SOUNDS.current();
+    }
+
+    public static boolean hasCurrentSession() {
+        return OWNED_SOUNDS.hasCurrent() || playlistActive;
     }
 
     public static boolean hasActivePlayback() {
@@ -170,6 +175,10 @@ public final class CPlaySoundController {
     }
 
     public static SkipResult skipPlaylistBy(int offset) {
+        return skipPlaylistBy(offset, true);
+    }
+
+    public static SkipResult skipPlaylistBy(int offset, boolean announce) {
         if (!isPlaylistModeActive()) {
             return SkipResult.NOT_IN_PLAYLIST_MODE;
         }
@@ -190,7 +199,9 @@ public final class CPlaySoundController {
 
         markPlaylistTrackStarted(targetIndex);
         int displayIndex = playlistDisplayIndices.size() > targetIndex ? playlistDisplayIndices.get(targetIndex) : (targetIndex + 1);
-        announceNowPlaying(client, soundId, displayIndex, playlistTotalTracks > 0 ? playlistTotalTracks : total);
+        if (announce) {
+            announceNowPlaying(client, soundId, displayIndex, playlistTotalTracks > 0 ? playlistTotalTracks : total);
+        }
         return SkipResult.SUCCESS;
     }
 
@@ -305,14 +316,6 @@ public final class CPlaySoundController {
     }
 
     public static int playFromUi(Minecraft client, Identifier soundId, boolean loop, float pitch, CTrackSourceType type) {
-        if (client.level == null) {
-            if (client.player != null) {
-                client.player.sendSystemMessage(Component.translatable("message.custommusicclientsideplayer.no_client_world"));
-            }
-
-            return 0;
-        }
-
         clearPlaylistSession();
         forceStopTrackedSound(client);
         sessionSource = type;
@@ -407,14 +410,6 @@ public final class CPlaySoundController {
     }
 
     public static int playPlaylistFromUi(Minecraft client, String name, List<Identifier> playlist, boolean loop, boolean shuffle, int startTrackIndex, CTrackSourceType type) {
-        if (client.level == null) {
-            if (client.player != null) {
-                client.player.sendSystemMessage(Component.translatable("message.custommusicclientsideplayer.no_client_world"));
-            }
-
-            return 0;
-        }
-
         if (playlist.isEmpty()) {
             if (client.player != null) {
                 client.player.sendSystemMessage(Component.translatable("message.custommusicclientsideplayer.playlist_empty"));
@@ -479,6 +474,7 @@ public final class CPlaySoundController {
     public static void tick(Minecraft client) {
         OWNED_SOUNDS.recoverRetiredSounds(client);
         // A paused instance may have lost its channel during a sound-engine reload.
+        CManagedSoundInstance previous = OWNED_SOUNDS.current();
         OWNED_SOUNDS.releaseFinishedCurrent(client);
         if (customPaused) {
             if (!OWNED_SOUNDS.hasCurrent()) {
@@ -488,16 +484,31 @@ public final class CPlaySoundController {
             return;
         }
 
-        if (client.level == null) {
-            if (!OWNED_SOUNDS.hasCurrent() && playlistActive && !playlistLoop
-                    && playlistNextIndex >= playlistQueue.size()) {
-                clearPlaylistSession();
-            }
-            return;
-        }
+        if (OWNED_SOUNDS.hasCurrent()) return;
 
-        if (!OWNED_SOUNDS.hasCurrent() && playlistActive) {
+        boolean completed = previous != null && previous.finishedNaturally();
+        if (playlistActive) {
+            boolean atEnd = !playlistLoop && playlistNextIndex >= playlistQueue.size();
             playNextInPlaylist(client);
+            completed = completed && atEnd;
+        }
+        if (completed) announceNaturalStop(client);
+    }
+
+    private static void announceNaturalStop(Minecraft client) {
+        Component message = Component.translatable("command.custommusicclientsideplayer.cstopsound.stopped").withStyle(ChatFormatting.RED);
+        if (client.level == null) {
+            CTransferToast.show(client, CTransferToast.Kind.PLAYBACK, message, Component.empty());
+        } else if (client.player != null) {
+            switch (NewcustommusicclientsideplayerClient.getModConfig().nowPlayingFeedbackMode()) {
+                case CHAT -> {
+                    String key = lastSessionMode == SessionMode.PLAYLIST ? "mode.custommusicclientsideplayer.playlist" : "mode.custommusicclientsideplayer.singletrack";
+                    client.player.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                        .append(Component.literal("\n")).append(message));
+                }
+                case OVERLAY -> client.player.sendOverlayMessage(message);
+                case OFF -> { }
+            }
         }
     }
 
@@ -644,6 +655,7 @@ public final class CPlaySoundController {
 
     private static void announceNowPlaying(Minecraft client, Identifier soundId, int index, int total) {
         if (client.player == null) {
+            skipNextNowPlayingHeader = false;
             return;
         }
 

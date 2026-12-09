@@ -30,7 +30,7 @@ public class CImportMessageScreen extends Screen {
     private final Screen parent;
     private final Component body;
     private final @Nullable Component listTitle;
-    private final List<Component> listItems;
+    private List<Component> listItems;
     private final Component primaryButton;
     private final Runnable primaryAction;
     private final @Nullable Component secondaryButton;
@@ -62,6 +62,15 @@ public class CImportMessageScreen extends Screen {
         this.primaryAction = Objects.requireNonNull(primaryAction, "primaryAction");
         this.secondaryButton = secondaryButton;
         this.secondaryAction = secondaryAction;
+    }
+
+    Screen parentScreen() {
+        return this.parent;
+    }
+
+    protected void replaceListItems(List<Component> items) {
+        this.listItems = List.copyOf(items);
+        this.rebuildWidgets();
     }
 
     @Override

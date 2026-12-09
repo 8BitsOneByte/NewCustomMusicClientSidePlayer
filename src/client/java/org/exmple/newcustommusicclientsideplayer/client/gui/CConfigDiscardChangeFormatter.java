@@ -28,6 +28,8 @@ public final class CConfigDiscardChangeFormatter {
         Component.translatable("screen.custommusicclientsideplayer.mod_config.playback_volume");
     private static final Component KEEP_PLAYING_IN_GAME_MENU =
         Component.translatable("screen.custommusicclientsideplayer.mod_config.keep_playing_in_game_menu");
+    private static final Component USE_MOD_HOTKEYS_IN_MENU =
+        Component.translatable("screen.custommusicclientsideplayer.mod_config.use_mod_hotkeys_in_menu");
     private static final Component TRACK_SOURCE =
         Component.translatable("screen.custommusicclientsideplayer.mod_config.track_source");
 
@@ -73,6 +75,13 @@ public final class CConfigDiscardChangeFormatter {
                 KEEP_PLAYING_IN_GAME_MENU,
                 CommonComponents.optionStatus(applied.keepPlayingInGameMenu()),
                 CommonComponents.optionStatus(draft.keepPlayingInGameMenu())
+            ));
+        }
+        if (applied.useModHotkeysInMenu() != draft.useModHotkeysInMenu()) {
+            changes.add(change(
+                USE_MOD_HOTKEYS_IN_MENU,
+                CommonComponents.optionStatus(applied.useModHotkeysInMenu()),
+                CommonComponents.optionStatus(draft.useModHotkeysInMenu())
             ));
         }
 

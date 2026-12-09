@@ -353,10 +353,6 @@ public final class CSingleTrackSelectScreen extends Screen {
     }
 
     private void reloadSounds() {
-        if (this.minecraft.player == null) {
-            return;
-        }
-
         this.catalogResources = CAudioCatalog.getInstance().resources();
         Collection<Identifier> available = this.sourceType == CTrackSourceType.OGG_RESOURCE
             ? this.catalogResources : this.minecraft.getSoundManager().getAvailableSounds();
@@ -719,7 +715,7 @@ public final class CSingleTrackSelectScreen extends Screen {
 
     private void onPlaySelectedTrack() {
         Identifier selected = this.getSelectedSound();
-        if (selected == null || this.minecraft.level == null || this.minecraft.player == null) {
+        if (selected == null) {
             return;
         }
 
@@ -733,7 +729,7 @@ public final class CSingleTrackSelectScreen extends Screen {
 
     private void onRenameSelectedTrack() {
         Identifier selected = this.getSelectedSound();
-        if (selected == null || this.minecraft.player==null ||this.minecraft.level == null) {
+        if (selected == null) {
             return;
         }
 

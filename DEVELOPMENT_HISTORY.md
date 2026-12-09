@@ -562,3 +562,44 @@ This entry records maintenance completed during the `1.4.4-beta2` stabilization 
 ### Release
 
 - Published 1.6.1 for Minecraft 26.4 as a stable release on Modrinth.
+
+## 1.6.2-snapshot1
+
+### Experimental stream refill
+
+- Ported the stream refill from 1.3.5-beta1 for Minecraft 26.1.2. Direct OGG tracks and streaming sound events use the sound executor to refill the channel's four existing buffers while the client thread is busy saving a world. Each managed stream schedules at most one pending check, with a 100 ms delay between checks.
+- Manual pause suspends refills and resume schedules them again. A cancelled handle, a released channel or a stopped source ends the refill loop.
+
+### Title screen access
+
+- The music menu keyboard shortcut (Z by default) opens the mod menu from the title screen and respects a reassigned keyboard key. Both playback modes, links, configuration and tips are available there. Done and Esc return to the originating screen.
+- The single-track browser at the title screen lists the client's sound events or direct OGG resources. Players can rename a track and start it with the selected loop and pitch settings. Playlists started from the title screen use the selected starting track, loop and shuffle settings.
+- The client tick advances an active playlist when its current track finishes, including at the title screen. A sequential list ends after its final track or wraps to the first when looping. Shuffle continues to use the existing random selection rules. Leaving a world with menu playback enabled retains the session for subsequent tracks. Starting playback directly at the title screen works with either menu playback setting.
+
+### Experimental menu hotkeys
+
+- Added Use Mod Hotkeys in Menu, off by default. Left Shift + Z toggles it on any open screen, including the title screen, chat, the pause menu and the F3 + F6 debug options screen. The Controls page can reassign the primary key, and the configuration tooltip displays the current binding. The key selection prompt receives the next input when assigning a binding.
+- With menu hotkeys enabled, Up and Down change playback volume by five percentage points within the 0–100% range. Left and Right skip one track in the active playlist and use its existing loop and boundary rules. Tab continues to move focus. Each press performs one action. Closing the screen returns control to the gameplay bindings.
+- A successful menu track change uses the configured now-playing toast.
+- The configuration button edits the draft until Apply. The shortcut saves the new setting immediately. Using a shortcut while editing refreshes the applied baseline and any unmodified volume or menu-hotkey field. The discard warning updates its values and Keep Editing retains pending edits. A partial import keeps the latest draft value for either field when the file omits it or supplies an invalid value.
+
+### Playback controls and session feedback
+
+- Y pauses or resumes playback. Left Shift + Y ends the active session and clears its queue, including a paused or looping session. Both shortcuts work during gameplay and on screens with menu hotkeys enabled. The Controls page can reassign the primary keys.
+- Left Shift + Z shows a structure void when enabling menu hotkeys and a barrier when disabling them. Toggling again updates the icon and text on the same notification. The disabled notification displays the current shortcut for re-enabling them. At the title screen, notification icons use the vanilla item textures directly so they can render before a world supplies item components.
+- Menu shortcuts now follow the loaded world for feedback. During gameplay and on screens opened in a world, volume and playlist boundaries use the overlay, pause and resume use chat and the overlay, and track changes use the playback feedback setting. Outside a world, volume, pause, resume and playlist boundaries use notifications. Track starts use the configured music toast.
+- Left Shift + Y, `/stopsong` and `/cstopsound` report “Session killed!” in chat and the overlay when ending an active session in a world. Outside a world the shortcut shows a command block minecart notification. A single track or the final track of a non-looping playlist that plays to completion reports “Session stopped.” once. In a world this uses the playback feedback setting. Outside a world it uses a notification.
+- The client tick advances the same playlist and counts the five-tick track-switch cooldown across screens and worlds. The sound executor continues refilling the current stream during a client-thread stall.
+
+### Verification record
+
+- Compared the refill implementation with the 26.1.2 source and checked buffer attachment and refill against the 26.4 channel bytecode. Verified the Fabric screen callback and Minecraft key-matching signatures. All 99 client Java sources parsed without syntax diagnostics.
+- Compiled all 102 Java sources against Minecraft 26.4 with Java 25. Isolated checks passed for shortcut dispatch, configuration migration and transfer, draft edits, Apply, reset, discard and changes made by shortcuts during editing. The discard formatter produced the expected rows for all seven settings.
+- Reviewed Back, Esc, Keep Editing, the widget refresh paths and the placement of keyboard interception before screen input dispatch in the 26.4 client.
+- Recompiled all 102 Java sources for the title-screen playback changes. Eighteen isolated checks with simulated audio channels and resource availability covered starting single tracks and playlists without a player or world, sequential completion, looping, shuffle and disconnect retention. Checked the two GUI start paths and the 26.4 client's return to the title screen after closing playback setup.
+- Minecraft 26.4 client tests used a title screen and an integrated singleplayer world with streamed OGG tracks. Input events exercised the rebound menu shortcut, pause and resume, volume changes, track selection, a quick Left Shift + Y press and both stop commands. Checks covered notification contents, simultaneous chat and overlay feedback, single-track and playlist completion, and automatic advancement after disconnecting to the title screen. All 95 isolated key-dispatch and configuration checks passed.
+- A Chinese-language client displayed the enabled, disabled, forced termination and natural completion notifications. With the client thread blocked for six seconds, the same streaming OpenAL channel was still playing before the next client tick. The stream then paused and the kill shortcut closed the paused session.
+
+### Wiki
+
+- Updated the stable guides for 1.6.1 on Minecraft 26.4 and added a 1.6.2-snapshot1 preview covering title-screen playback, menu hotkeys and session feedback.
