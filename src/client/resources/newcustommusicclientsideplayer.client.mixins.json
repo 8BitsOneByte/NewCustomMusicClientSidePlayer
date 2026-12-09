@@ -7,7 +7,11 @@
     "ChannelAccessCancellationMixin",
     "ChannelHandleCancellationMixin",
     "MinecraftLevelChangeSoundMixin",
+    "MinecraftDisconnectScreenMixin",
+    "ConnectScreenCancellationMixin",
     "MinecraftPauseSoundMixin",
+    "MusicManagerMixin",
+    "PauseScreenMusicToastMixin",
     "SoundEngineAsyncPlaybackMixin",
     "SoundEngineAccessor",
     "SoundManagerAccessor"

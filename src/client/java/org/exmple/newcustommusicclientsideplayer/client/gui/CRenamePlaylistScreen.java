@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,6 +16,9 @@ import net.minecraft.network.chat.Component;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+
+import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
+import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
 
 @NullMarked
 public final class CRenamePlaylistScreen extends Screen {
@@ -31,10 +33,11 @@ public final class CRenamePlaylistScreen extends Screen {
     private static final Component TOO_LONG_NAME_ERROR = Component.translatable("screen.custommusicclientsideplayer.error.playlist_name_too_long");
     private static final Component NAME_HINT = Component.translatable("screen.custommusicclientsideplayer.playlist_name_hint");
 
+    private final CTrackSourceType sourceType;
     private final Screen lastScreen;
     private final String originalName;
     private final Consumer<String> onRename;
-    private final Set<String> existingNamesLower = new HashSet<>();
+    private final Set<String> existingNames = new HashSet<>();
 
     @Nullable
     private EditBox nameEdit;
@@ -42,7 +45,12 @@ public final class CRenamePlaylistScreen extends Screen {
     private Button renameButton;
 
     public CRenamePlaylistScreen(Screen lastScreen, String originalName, Consumer<String> onRename) {
+        this(lastScreen, originalName, onRename, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
+    }
+
+    public CRenamePlaylistScreen(Screen lastScreen, String originalName, Consumer<String> onRename, CTrackSourceType sourceType) {
         super(TITLE);
+        this.sourceType = sourceType;
         this.lastScreen = lastScreen;
         this.originalName = originalName;
         this.onRename = onRename;
@@ -83,17 +91,16 @@ public final class CRenamePlaylistScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        CTrackSourcePresentation.header(guiGraphics, this.minecraft, this.sourceType);
         guiGraphics.centeredText(this.font, this.title, this.width / 2, 50, -1);
         guiGraphics.centeredText(this.font, NAME_LABEL, this.width / 2, 142, -1);
     }
 
     private void loadExistingNames() {
-        this.existingNamesLower.clear();
+        this.existingNames.clear();
         try {
-            List<String> names = CPlaylistRepository.listPlaylistNames();
-            for (String name : names) {
-                this.existingNamesLower.add(name.toLowerCase(Locale.ROOT));
-            }
+            List<String> names = CPlaylistRepository.listPlaylistNames(this.sourceType);
+            this.existingNames.addAll(names);
         } catch (IOException ignored) {
         }
     }
@@ -117,7 +124,7 @@ public final class CRenamePlaylistScreen extends Screen {
             return EMPTY_NAME_ERROR;
         }
 
-        if (this.existingNamesLower.contains(candidate.toLowerCase(Locale.ROOT))) {
+        if (this.existingNames.contains(candidate)) {
             return DUPLICATE_NAME_ERROR;
         }
 

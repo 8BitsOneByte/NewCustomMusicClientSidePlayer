@@ -3,7 +3,6 @@ package org.exmple.newcustommusicclientsideplayer.client.gui;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -14,6 +13,9 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
 import org.jspecify.annotations.Nullable;
+
+import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
+import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
 
 public final class CCreatePlaylistScreen extends Screen {
     private static final int MAX_PLAYLIST_NAME_LENGTH = 50;
@@ -26,15 +28,21 @@ public final class CCreatePlaylistScreen extends Screen {
     private static final Component TOO_LONG_NAME_ERROR = Component.translatable("screen.custommusicclientsideplayer.error.playlist_name_too_long");
     private static final Component NAME_HINT = Component.translatable("screen.custommusicclientsideplayer.playlist_name_hint");
 
+    private final CTrackSourceType sourceType;
     private final Screen lastScreen;
     private final Runnable onCreated;
-    private final Set<String> existingNamesLower = new HashSet<>();
+    private final Set<String> existingNames = new HashSet<>();
 
     private EditBox nameEdit;
     private Button createButton;
 
     public CCreatePlaylistScreen(Screen lastScreen, Runnable onCreated) {
+        this(lastScreen, onCreated, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
+    }
+
+    public CCreatePlaylistScreen(Screen lastScreen, Runnable onCreated, CTrackSourceType sourceType) {
         super(TITLE);
+        this.sourceType = sourceType;
         this.lastScreen = lastScreen;
         this.onCreated = onCreated;
     }
@@ -72,17 +80,16 @@ public final class CCreatePlaylistScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        CTrackSourcePresentation.header(guiGraphics, this.minecraft, this.sourceType);
         guiGraphics.centeredText(this.font, this.title, this.width / 2, 50, -1);
         guiGraphics.centeredText(this.font, NAME_LABEL, this.width / 2, 142, -1);
     }
 
     private void loadExistingNames() {
-        this.existingNamesLower.clear();
+        this.existingNames.clear();
         try {
-            List<String> names = CPlaylistRepository.listPlaylistNames();
-            for (String name : names) {
-                this.existingNamesLower.add(name.toLowerCase(Locale.ROOT));
-            }
+            List<String> names = CPlaylistRepository.listPlaylistNames(this.sourceType);
+            this.existingNames.addAll(names);
         } catch (IOException ignored) {
         }
     }
@@ -100,7 +107,7 @@ public final class CCreatePlaylistScreen extends Screen {
             return EMPTY_NAME_ERROR;
         }
 
-        if (this.existingNamesLower.contains(candidate.toLowerCase(Locale.ROOT))) {
+        if (this.existingNames.contains(candidate)) {
             return DUPLICATE_NAME_ERROR;
         }
 
@@ -120,7 +127,7 @@ public final class CCreatePlaylistScreen extends Screen {
 
         String playlistName = this.nameEdit.getValue().trim();
         try {
-            boolean created = CPlaylistRepository.createPlaylist(playlistName);
+            boolean created = CPlaylistRepository.createPlaylist(playlistName, this.sourceType);
             if (!created) {
                 this.createButton.active = false;
                 this.createButton.setTooltip(Tooltip.create(DUPLICATE_NAME_ERROR));

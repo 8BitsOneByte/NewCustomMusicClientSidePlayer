@@ -1,24 +1,32 @@
 package org.exmple.newcustommusicclientsideplayer.client.gui;
 
+import java.io.IOException;
+import net.minecraft.ChatFormatting;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
+import org.exmple.newcustommusicclientsideplayer.client.audio.catalog.CAudioCatalog;
+import org.exmple.newcustommusicclientsideplayer.client.audio.catalog.COggTrackNames;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
-import net.minecraft.ChatFormatting;
+import java.util.regex.Pattern;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.StringWidget;
-import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.layouts.SpacerElement;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.CommonComponents;
@@ -26,63 +34,203 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownGeometry.ExpansionDirection;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownScreenCoordinator;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownSelector;
 import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameImportException;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameImportPreview;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameRepository;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameTransferService;
 
 public final class CSingleTrackSelectScreen extends Screen {
     private static final int LIST_WIDTH = 200;
+    private static final int LIST_ROW_HEIGHT = 36;
+    private static final int HEADER_ITEM_SPACING = 4;
+    private static final int HEADER_VERTICAL_PADDING = 4;
+    private static final int SEARCH_BOX_HEIGHT = 20;
+    private static final int NAMESPACE_SELECTOR_HEIGHT = 20;
+    private static final int MAX_VISIBLE_NAMESPACES = 6;
+    private static final int FOOTER_HEIGHT = 60;
     private static final int COLOR_TEXT_WHITE = -1;
     private static final int COLOR_TEXT_GRAY = -8355712;
-    private static final int FOOTER_BUTTON_WIDTH = 120;
+    private static final int FOOTER_BUTTON_WIDTH = 150;
+    private static final int FOOTER_COLUMN_SPACING = 8;
+    private static final int FOOTER_ROW_SPACING = 4;
+    private static final int TRANSFER_BUTTON_SIZE = 20;
+    private static final int TRANSFER_BUTTON_OFFSET = 8;
+    private static final int TRANSFER_ROW_SPACING = 4;
+    private static final int TRANSFER_BUTTON_BALANCE_WIDTH =
+        TRANSFER_BUTTON_OFFSET + TRANSFER_BUTTON_SIZE * 2 + TRANSFER_ROW_SPACING * 2;
     private static final Component TITLE = Component.translatable("screen.custommusicclientsideplayer.singletrack.title");
     private static final Component SEARCH_HINT = Component.translatable("screen.custommusicclientsideplayer.playlist_editor.search_sound_id").withStyle(EditBox.SEARCH_HINT_STYLE);
-    private static final Component NEXT_NAMESPACE_TEXT = Component.translatable("screen.custommusicclientsideplayer.playlist_editor.next_namespace");
     private static final Component PLAY_SELECTED_TEXT = Component.translatable("screen.custommusicclientsideplayer.singletrack.play_selected");
     private static final Component RENAME_TRACK_TEXT = Component.translatable("screen.custommusicclientsideplayer.rename_track.button");
+    private static final Component RESTORE_TRACK_NAME_TEXT = Component.translatable("screen.custommusicclientsideplayer.restore_track_name.button");
+    private static final Component RESTORE_TRACK_NAME_TOOLTIP = Component.translatable("screen.custommusicclientsideplayer.restore_track_name.tooltip");
+    private static final Component RESTORE_TRACK_NAME_FAILED = Component.translatable("screen.custommusicclientsideplayer.error.restore_track_name_failed");
+    private static final Component IMPORT_TRACK_NAMES_TOOLTIP = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_tooltip");
+    private static final Component EXPORT_TRACK_NAMES_TOOLTIP = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.export_tooltip");
+    private static final Component MUST_DISABLE_FULLSCREEN = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.must_disable_fullscreen");
+    private static final Component IMPORT_DIALOG_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_dialog_title");
+    private static final Component IMPORT_DIALOG_FILTER = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_dialog_filter");
+    private static final Component EXPORT_DIALOG_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.export_dialog_title");
+    private static final Component EXPORT_DIALOG_FILTER = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.export_dialog_filter");
+    private static final Component IMPORT_SUCCESS_TOAST_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.toast.import_success.title");
+    private static final String IMPORT_SUCCESS_TOAST_DESCRIPTION_KEY = "screen.custommusicclientsideplayer.track_name_transfer.toast.import_success.description";
+    private static final Component EXPORT_SUCCESS_TOAST_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.toast.export_success.title");
+    private static final String EXPORT_SUCCESS_TOAST_DESCRIPTION_KEY = "screen.custommusicclientsideplayer.track_name_transfer.toast.export_success.description";
+    private static final Component EXPORT_FAILED_TOAST_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.toast.export_failed.title");
+    private static final String EXPORT_FAILED_TOAST_DESCRIPTION_KEY = "screen.custommusicclientsideplayer.track_name_transfer.toast.export_failed.description";
+    private static final String EXPORT_DIALOG_FAILED_TOAST_DESCRIPTION_KEY = "screen.custommusicclientsideplayer.track_name_transfer.toast.export_dialog_failed.description";
+    private static final Component IMPORT_BACK = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_back");
+    private static final Component IMPORT_CANCEL = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_cancel");
+    private static final Component IMPORT_IO_ERROR_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_io_error.title");
+    private static final Component IMPORT_IO_ERROR_BODY = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_io_error.body");
+    private static final Component IMPORT_INVALID_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_invalid.title");
+    private static final Component IMPORT_INVALID_BODY = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_invalid.body");
+    private static final Component IMPORT_NO_COMPATIBLE_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_no_compatible.title");
+    private static final Component IMPORT_NO_COMPATIBLE_BODY = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_no_compatible.body");
+    private static final Component IMPORT_WARNING_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_warning.title");
+    private static final Component IMPORT_WARNING_BODY = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_warning.body");
+    private static final Component IMPORT_WARNING_CONFIRM = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_warning.confirm");
+    private static final Component IMPORT_SAVE_FAILED_TITLE = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_save_failed.title");
+    private static final Component IMPORT_SAVE_FAILED_BODY = Component.translatable("screen.custommusicclientsideplayer.track_name_transfer.import_save_failed.body");
     private static final Identifier MC_MUS_ICON = Identifier.fromNamespaceAndPath(NewcustommusicclientsideplayerClient.MOD_ID, "textures/gui/mc_mus_icon.png");
     private static final Identifier OTHER_MUS_ICON = Identifier.fromNamespaceAndPath(NewcustommusicclientsideplayerClient.MOD_ID, "textures/gui/other_mus_icon.png");
+    private static final Identifier IMPORT_ICON = Identifier.fromNamespaceAndPath(NewcustommusicclientsideplayerClient.MOD_ID, "textures/gui/import.png");
+    private static final Identifier EXPORT_ICON = Identifier.fromNamespaceAndPath(NewcustommusicclientsideplayerClient.MOD_ID, "textures/gui/export.png");
 
+    private final CTrackSourceType sourceType;
+    private List<Identifier> catalogResources;
     private final Screen parent;
-    private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 8 + 9 + 8 + 20 + 4, 54);
+    private final CTrackNameTransferService transferService = new CTrackNameTransferService();
+    private HeaderAndFooterLayout layout;
+    private final CDropdownScreenCoordinator dropdownCoordinator =
+        new CDropdownScreenCoordinator();
     private final List<Identifier> allSounds = new ArrayList<>();
     private List<String> namespaces = List.of("minecraft");
     private int namespaceIndex;
 
     private SoundSelectionList soundSelectionList;
-    private MultiLineTextWidget namespaceWidget;
+    private CDropdownSelector<String> namespaceSelector;
+    private EditBox searchBox;
+    private Button importButton;
+    private Button exportButton;
     private Button playSelectedTrackButton;
     private Button renameTrackButton;
+    private Button restoreTrackNameButton;
     private String filter = "";
+    private Pattern searchPattern;
 
     public CSingleTrackSelectScreen(Screen parent) {
         super(TITLE);
         this.parent = parent;
+        this.sourceType = NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.sourceType == CTrackSourceType.OGG_RESOURCE
+            && this.catalogResources != CAudioCatalog.getInstance().resources()) this.reloadSounds();
     }
 
     @Override
     protected void init() {
-        LinearLayout header = this.layout.addToHeader(LinearLayout.vertical().spacing(4));
+        this.dropdownCoordinator.resetForRebuild();
+        this.layout = new HeaderAndFooterLayout(this, 0, FOOTER_HEIGHT);
+        this.updateHeaderMetrics();
+
+        LinearLayout header = this.layout.addToHeader(
+            LinearLayout.vertical().spacing(HEADER_ITEM_SPACING)
+        );
         header.defaultCellSetting().alignHorizontallyCenter();
         header.addChild(new StringWidget(this.title, this.font));
-        this.namespaceWidget = header.addChild(new MultiLineTextWidget(this.namespaceComponent(), this.font).setCentered(true).setMaxWidth((int)(this.width * 0.8F)));
-        EditBox searchBox = header.addChild(new EditBox(this.font, 0, 0, LIST_WIDTH, 15, Component.empty()));
-        searchBox.setHint(SEARCH_HINT);
-        searchBox.setValue(this.filter);
-        searchBox.setResponder(value -> {
+        this.namespaceSelector = header.addChild(
+            this.dropdownCoordinator.register(
+                new CDropdownSelector<>(
+                    0,
+                    0,
+                    LIST_WIDTH,
+                    NAMESPACE_SELECTOR_HEIGHT,
+                    this.namespaces,
+                    this.getCurrentNamespace(),
+                    Component::literal,
+                    this::selectNamespace,
+                    ExpansionDirection.DOWN,
+                    NAMESPACE_SELECTOR_HEIGHT,
+                    MAX_VISIBLE_NAMESPACES
+                )
+            )
+        );
+        LinearLayout searchRow = header.addChild(
+            LinearLayout.horizontal().spacing(TRANSFER_ROW_SPACING)
+        );
+        searchRow.defaultCellSetting().alignVerticallyMiddle();
+        searchRow.addChild(SpacerElement.width(TRANSFER_BUTTON_BALANCE_WIDTH));
+        this.searchBox = searchRow.addChild(
+            new EditBox(
+                this.font,
+                0,
+                0,
+                LIST_WIDTH,
+                SEARCH_BOX_HEIGHT,
+                Component.empty()
+            )
+        );
+        this.searchBox.setHint(SEARCH_HINT);
+        this.searchBox.setValue(this.filter);
+        this.searchBox.setResponder(value -> {
             this.filter = value;
             this.refreshVisibleEntries();
         });
+        searchRow.addChild(SpacerElement.width(TRANSFER_BUTTON_OFFSET));
+        this.importButton = searchRow.addChild(
+            Button.builder(Component.empty(), ignoredButton -> this.onImportTrackNames())
+                .width(TRANSFER_BUTTON_SIZE)
+                .tooltip(Tooltip.create(IMPORT_TRACK_NAMES_TOOLTIP))
+                .build()
+        );
+        this.exportButton = searchRow.addChild(
+            Button.builder(Component.empty(), ignoredButton -> this.onExportTrackNames())
+                .width(TRANSFER_BUTTON_SIZE)
+                .tooltip(Tooltip.create(EXPORT_TRACK_NAMES_TOOLTIP))
+                .build()
+        );
 
         this.soundSelectionList = this.layout.addToContents(new SoundSelectionList(this.minecraft, this, this.width, this.layout.getContentHeight()));
 
-        GridLayout footer = this.layout.addToFooter(new GridLayout().columnSpacing(8));
+        GridLayout footer = this.layout.addToFooter(
+            new GridLayout().columnSpacing(FOOTER_COLUMN_SPACING).rowSpacing(FOOTER_ROW_SPACING)
+        );
         footer.defaultCellSetting().alignHorizontallyCenter();
-        footer.rowSpacing(4);
-        GridLayout.RowHelper rowHelper = footer.createRowHelper(2);
-        rowHelper.addChild(Button.builder(NEXT_NAMESPACE_TEXT, ignoredButton -> this.nextNamespace()).width(FOOTER_BUTTON_WIDTH).build());
-        this.playSelectedTrackButton = rowHelper.addChild(Button.builder(PLAY_SELECTED_TEXT, ignoredButton -> this.onPlaySelectedTrack()).width(FOOTER_BUTTON_WIDTH).build());
-        this.renameTrackButton = rowHelper.addChild(Button.builder(RENAME_TRACK_TEXT, ignoredButton -> this.onRenameSelectedTrack()).width(FOOTER_BUTTON_WIDTH).build());
-        rowHelper.addChild(Button.builder(CommonComponents.GUI_BACK, ignoredButton -> this.onClose()).width(FOOTER_BUTTON_WIDTH).build());
+        GridLayout.RowHelper footerRows = footer.createRowHelper(2);
+        this.playSelectedTrackButton = footerRows.addChild(
+            Button.builder(
+                PLAY_SELECTED_TEXT,
+                ignoredButton -> this.onPlaySelectedTrack()
+            ).width(FOOTER_BUTTON_WIDTH).build()
+        );
+        this.renameTrackButton = footerRows.addChild(
+            Button.builder(
+                RENAME_TRACK_TEXT,
+                ignoredButton -> this.onRenameSelectedTrack()
+            ).width(FOOTER_BUTTON_WIDTH).build()
+        );
+        this.restoreTrackNameButton = footerRows.addChild(
+            Button.builder(
+                RESTORE_TRACK_NAME_TEXT,
+                ignoredButton -> this.onRestoreSelectedTrackName()
+            ).width(FOOTER_BUTTON_WIDTH)
+                .build()
+        );
+        footerRows.addChild(
+            Button.builder(
+                CommonComponents.GUI_BACK,
+                ignoredButton -> this.onClose()
+            ).width(FOOTER_BUTTON_WIDTH).build()
+        );
 
         this.layout.visitWidgets(this::addRenderableWidget);
         if (this.soundSelectionList != null) {
@@ -92,11 +240,12 @@ public final class CSingleTrackSelectScreen extends Screen {
         this.layout.arrangeElements();
         this.reloadSounds();
         this.updateButtonStates();
-        this.setInitialFocus(searchBox);
+        this.setInitialFocus(this.searchBox);
     }
 
     @Override
     protected void repositionElements() {
+        this.updateHeaderMetrics();
         if (this.soundSelectionList != null) {
             this.soundSelectionList.updateSize(this.width, this.layout);
         }
@@ -106,13 +255,104 @@ public final class CSingleTrackSelectScreen extends Screen {
 
     @Override
     public void onClose() {
+        this.dropdownCoordinator.closeAll();
         this.minecraft.setScreen(this.parent);
     }
 
     @Override
-    @SuppressWarnings("all")
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        this.updateButtonStates();
+        boolean mouseCoveredByDropdown =
+            this.dropdownCoordinator.isMouseOverExpandedOverlay(mouseX, mouseY);
+        super.extractRenderState(
+            guiGraphics,
+            mouseCoveredByDropdown ? Integer.MIN_VALUE : mouseX,
+            mouseCoveredByDropdown ? Integer.MIN_VALUE : mouseY,
+            partialTick
+        );
+        guiGraphics.text(this.font, Component.translatable("screen.custommusicclientsideplayer.singletrack.track_source"), 8, 8, COLOR_TEXT_WHITE, false);
+        boolean ogg = this.sourceType == CTrackSourceType.OGG_RESOURCE;
+        guiGraphics.text(this.font, Component.translatable("screen.custommusicclientsideplayer.mod_config.track_source."
+            + (ogg ? "ogg_files" : "sound_events")).withStyle(ogg ? ChatFormatting.GOLD : ChatFormatting.GREEN),
+            8, 8 + this.font.lineHeight + 2, COLOR_TEXT_WHITE, false);
+        this.extractTransferButtonIcon(guiGraphics, this.importButton, IMPORT_ICON);
+        this.extractTransferButtonIcon(guiGraphics, this.exportButton, EXPORT_ICON);
+        this.dropdownCoordinator.extractOverlays(
+            guiGraphics,
+            mouseX,
+            mouseY,
+            partialTick
+        );
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return this.dropdownCoordinator.mouseClicked(
+            event,
+            doubleClick,
+            this::clearFocus
+        )
+            || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return this.dropdownCoordinator.mouseReleased(event)
+            || super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseDragged(
+        MouseButtonEvent event,
+        double dragX,
+        double dragY
+    ) {
+        return this.dropdownCoordinator.mouseDragged(event, dragX, dragY)
+            || super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseScrolled(
+        double mouseX,
+        double mouseY,
+        double horizontalAmount,
+        double verticalAmount
+    ) {
+        return this.dropdownCoordinator.mouseScrolled(
+            mouseX,
+            mouseY,
+            horizontalAmount,
+            verticalAmount
+        ) || super.mouseScrolled(
+            mouseX,
+            mouseY,
+            horizontalAmount,
+            verticalAmount
+        );
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return this.dropdownCoordinator.keyPressed(event)
+            || super.keyPressed(event);
+    }
+
+    @Override
+    public void removed() {
+        this.dropdownCoordinator.closeAll();
+        super.removed();
+    }
+
+    private void updateHeaderMetrics() {
+        int headerHeight = HEADER_VERTICAL_PADDING * 2
+            + this.font.lineHeight
+            + NAMESPACE_SELECTOR_HEIGHT
+            + SEARCH_BOX_HEIGHT
+            + HEADER_ITEM_SPACING * 2;
+        this.layout.setHeaderHeight(headerHeight);
+        if (this.searchBox != null) {
+            this.searchBox.setHeight(SEARCH_BOX_HEIGHT);
+        }
     }
 
     private void reloadSounds() {
@@ -120,33 +360,38 @@ public final class CSingleTrackSelectScreen extends Screen {
             return;
         }
 
-        Collection<Identifier> available = this.minecraft.getSoundManager().getAvailableSounds();
+        this.catalogResources = CAudioCatalog.getInstance().resources();
+        Collection<Identifier> available = this.sourceType == CTrackSourceType.OGG_RESOURCE
+            ? this.catalogResources : this.minecraft.getSoundManager().getAvailableSounds();
         this.allSounds.clear();
-        this.allSounds.addAll(available.stream().sorted(Comparator.comparing(Identifier::toString)).toList());
-        this.namespaces = this.allSounds.stream().map(Identifier::getNamespace).distinct().sorted().toList();
-        if (this.namespaces.isEmpty()) {
-            this.namespaces = List.of("minecraft");
-            this.namespaceIndex = 0;
-        } else if (this.namespaceIndex >= this.namespaces.size()) {
-            this.namespaceIndex = 0;
+        this.allSounds.addAll(available.stream().sorted(this.sourceType == CTrackSourceType.OGG_RESOURCE
+            ? COggTrackNames::compare : Comparator.comparing(Identifier::toString)).toList());
+        String previousNamespace = this.getCurrentNamespace();
+        List<String> availableNamespaces = this.allSounds.stream()
+            .map(Identifier::getNamespace)
+            .distinct()
+            .sorted()
+            .toList();
+        this.namespaces = availableNamespaces.isEmpty()
+            ? List.of("minecraft")
+            : availableNamespaces;
+        int previousIndex = this.namespaces.indexOf(previousNamespace);
+        this.namespaceIndex = previousIndex >= 0 ? previousIndex : 0;
+        if (this.namespaceSelector != null) {
+            this.namespaceSelector.replaceOptions(this.namespaces);
+            this.namespaceSelector.selectValue(this.getCurrentNamespace());
         }
-
-        this.refreshNamespaceLabel();
         this.refreshVisibleEntries();
     }
 
-    private void refreshNamespaceLabel() {
-        if (this.namespaceWidget != null) {
-            this.namespaceWidget.setMessage(this.namespaceComponent());
-            this.layout.arrangeElements();
+    private void selectNamespace(String namespace) {
+        int selectedIndex = this.namespaces.indexOf(namespace);
+        if (selectedIndex < 0 || selectedIndex == this.namespaceIndex) {
+            return;
         }
-    }
 
-    private Component namespaceComponent() {
-        return Component.translatable(
-            "screen.custommusicclientsideplayer.singletrack.namespace",
-            Component.literal(this.getCurrentNamespace()).withStyle(ChatFormatting.AQUA)
-        );
+        this.namespaceIndex = selectedIndex;
+        this.refreshVisibleEntries();
     }
 
     private void refreshVisibleEntries() {
@@ -154,20 +399,54 @@ public final class CSingleTrackSelectScreen extends Screen {
             return;
         }
 
-        String currentFilter = this.filter.toLowerCase(Locale.ROOT);
+        this.searchPattern = this.filter.isBlank() ? null
+            : Pattern.compile("(?=(" + Pattern.quote(this.filter) + "))", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         String namespace = this.getCurrentNamespace();
         List<Identifier> visible = this.allSounds.stream()
             .filter(id -> id.getNamespace().equals(namespace))
-            .filter(id -> currentFilter.isBlank()
-                || id.getPath().toLowerCase(Locale.ROOT).contains(currentFilter)
-                || CTrackNameRepository.getDisplayName(id).toLowerCase(Locale.ROOT).contains(currentFilter))
+            .filter(id -> this.searchPattern == null
+                || this.searchPattern.matcher(id.getPath()).find()
+                || this.searchPattern.matcher(CTrackNameRepository.getDisplayName(this.sourceType, id)).find())
             .toList();
         this.soundSelectionList.setEntries(visible);
         this.updateButtonStates();
     }
 
+    private Component highlightedName(Identifier id) {
+        String name = this.getDisplayName(id);
+        if (this.searchPattern == null) return Component.literal(name);
+        boolean[] highlighted = new boolean[name.length()];
+        var matches = this.searchPattern.matcher(name);
+        while (matches.find()) {
+            java.util.Arrays.fill(highlighted, matches.start(1), matches.end(1), true);
+        }
+        MutableComponent result = Component.empty();
+        int start = 0;
+        while (start < name.length()) {
+            int end = start + 1;
+            while (end < name.length() && highlighted[end] == highlighted[start]) end++;
+            MutableComponent part = Component.literal(name.substring(start, end));
+            if (highlighted[start]) part.withStyle(ChatFormatting.GREEN);
+            result.append(part);
+            start = end;
+        }
+        return result;
+    }
+
     private void updateButtonStates() {
-        boolean hasSelection = this.getSelectedSound() != null;
+        Identifier selectedTrack = this.getSelectedSound();
+        boolean hasSelection = selectedTrack != null;
+        boolean hasCustomName = hasSelection && CTrackNameRepository.getCustomName(this.sourceType, selectedTrack) != null;
+        boolean fullscreen = this.minecraft != null && this.minecraft.options.fullscreen().get();
+        Tooltip fullscreenTooltip = fullscreen ? Tooltip.create(MUST_DISABLE_FULLSCREEN) : null;
+        if (this.importButton != null) {
+            this.importButton.active = !fullscreen;
+            this.importButton.setTooltip(fullscreen ? fullscreenTooltip : Tooltip.create(IMPORT_TRACK_NAMES_TOOLTIP));
+        }
+        if (this.exportButton != null) {
+            this.exportButton.active = !fullscreen;
+            this.exportButton.setTooltip(fullscreen ? fullscreenTooltip : Tooltip.create(EXPORT_TRACK_NAMES_TOOLTIP));
+        }
         if (this.playSelectedTrackButton != null) {
             this.playSelectedTrackButton.active = hasSelection;
         }
@@ -175,6 +454,245 @@ public final class CSingleTrackSelectScreen extends Screen {
         if (this.renameTrackButton != null) {
             this.renameTrackButton.active = hasSelection;
         }
+        if (this.restoreTrackNameButton != null) {
+            this.restoreTrackNameButton.active = hasCustomName;
+            this.restoreTrackNameButton.setTooltip(
+                hasCustomName ? Tooltip.create(RESTORE_TRACK_NAME_TOOLTIP) : null
+            );
+        }
+    }
+
+    private void extractTransferButtonIcon(GuiGraphicsExtractor guiGraphics, Button button, Identifier icon) {
+        if (button == null || !button.visible) {
+            return;
+        }
+
+        int iconSize = 16;
+        int iconX = button.getX() + (button.getWidth() - iconSize) / 2;
+        int iconY = button.getY() + (button.getHeight() - iconSize) / 2;
+        guiGraphics.blit(
+            RenderPipelines.GUI_TEXTURED,
+            icon,
+            iconX,
+            iconY,
+            0.0F,
+            0.0F,
+            iconSize,
+            iconSize,
+            32,
+            32,
+            32,
+            32
+        );
+        if (!button.active) {
+            guiGraphics.fill(iconX, iconY, iconX + iconSize, iconY + iconSize, 0x99000000);
+        }
+    }
+
+    private void onImportTrackNames() {
+        if (this.minecraft == null || this.minecraft.options.fullscreen().get()) {
+            return;
+        }
+
+        CFileDialogUtil.fileSelectDialog(
+            CFileDialogUtil.DialogType.OPEN,
+            IMPORT_DIALOG_TITLE.getString(),
+            null,
+            IMPORT_DIALOG_FILTER.getString(),
+            "*.txt"
+        ).whenComplete((selectedPath, throwable) -> this.minecraft.execute(() -> {
+            if (this.minecraft.screen != this) {
+                return;
+            }
+            if (throwable != null) {
+                this.openImportMessageScreen(IMPORT_IO_ERROR_TITLE, IMPORT_IO_ERROR_BODY, List.of());
+                return;
+            }
+            selectedPath.ifPresent(this::handleImportPath);
+        }));
+    }
+
+    private void handleImportPath(Path path) {
+        CTrackNameImportPreview preview;
+        try {
+            preview = this.transferService.previewImport(path, this.minecraft.getSoundManager().getAvailableSounds());
+        } catch (CTrackNameImportException exception) {
+            this.openImportExceptionScreen(exception);
+            return;
+        }
+
+        if (!preview.hasCompatibleNames()) {
+            this.openImportMessageScreen(
+                IMPORT_NO_COMPATIBLE_TITLE,
+                IMPORT_NO_COMPATIBLE_BODY,
+                CTrackNameImportWarningFormatter.format(preview)
+            );
+            return;
+        }
+        if (preview.hasWarnings()) {
+            this.openImportWarningScreen(preview);
+            return;
+        }
+
+        this.applyImportPreview(preview);
+    }
+
+    private boolean applyImportPreview(CTrackNameImportPreview preview) {
+        try {
+            CTrackNameRepository.ImportResult result = this.transferService.importPreview(preview);
+            this.refreshVisibleEntries();
+            this.showImportSuccess(result.changedCount());
+            return true;
+        } catch (IOException | RuntimeException exception) {
+            this.openImportMessageScreen(IMPORT_SAVE_FAILED_TITLE, IMPORT_SAVE_FAILED_BODY, List.of());
+            return false;
+        }
+    }
+
+    private void onExportTrackNames() {
+        if (this.minecraft == null || this.minecraft.options.fullscreen().get()) {
+            return;
+        }
+
+        CFileDialogUtil.fileSelectDialog(
+            CFileDialogUtil.DialogType.SAVE,
+            EXPORT_DIALOG_TITLE.getString(),
+            Path.of(this.transferService.defaultFileName()),
+            EXPORT_DIALOG_FILTER.getString(),
+            "*.txt"
+        ).whenComplete((selectedPath, throwable) -> this.minecraft.execute(() -> {
+            if (this.minecraft.screen != this) {
+                return;
+            }
+            if (throwable != null) {
+                this.showExportDialogError();
+                return;
+            }
+            selectedPath.ifPresent(this::handleExportPath);
+        }));
+    }
+
+    private void handleExportPath(Path path) {
+        try {
+            this.transferService.exportTrackNames(path);
+        } catch (IOException | RuntimeException exception) {
+            this.showExportError(path);
+            return;
+        }
+
+        this.showExportSuccess(path);
+        this.updateButtonStates();
+    }
+
+    private void openImportExceptionScreen(CTrackNameImportException exception) {
+        switch (exception.reason()) {
+            case IO_ERROR -> this.openImportMessageScreen(IMPORT_IO_ERROR_TITLE, IMPORT_IO_ERROR_BODY, List.of());
+            case INVALID_TRACK_NAME_FILE -> this.openImportMessageScreen(
+                IMPORT_INVALID_TITLE,
+                IMPORT_INVALID_BODY,
+                List.of()
+            );
+        }
+    }
+
+    private void openImportMessageScreen(Component title, Component body, List<Component> items) {
+        if (this.minecraft == null) {
+            return;
+        }
+        this.minecraft.setScreen(new CImportMessageScreen(
+            this,
+            title,
+            body,
+            null,
+            items,
+            IMPORT_BACK,
+            () -> this.minecraft.setScreen(this),
+            null,
+            null
+        ) {
+            @Override
+            protected Component formatListItem(Component item) {
+                return item.getString().isEmpty() || CPlaylistImportWarningFormatter.isSourceHeading(item)
+                    ? item : super.formatListItem(item);
+            }
+        });
+    }
+
+    private void openImportWarningScreen(CTrackNameImportPreview preview) {
+        if (this.minecraft == null) {
+            return;
+        }
+        this.minecraft.setScreen(new CImportMessageScreen(
+            this,
+            IMPORT_WARNING_TITLE,
+            IMPORT_WARNING_BODY,
+            null,
+            CTrackNameImportWarningFormatter.format(preview),
+            IMPORT_CANCEL,
+            () -> this.minecraft.setScreen(this),
+            IMPORT_WARNING_CONFIRM,
+            () -> {
+                if (this.applyImportPreview(preview)) {
+                    this.minecraft.setScreen(this);
+                }
+            }
+        ) {
+            @Override
+            protected Component formatListItem(Component item) {
+                return item.getString().isEmpty() || CPlaylistImportWarningFormatter.isSourceHeading(item)
+                    ? item : super.formatListItem(item);
+            }
+        });
+    }
+
+    private void showImportSuccess(int importedCount) {
+        if (this.minecraft != null) {
+            CTransferToast.show(
+                this.minecraft,
+                CTransferToast.Kind.SUCCESS,
+                IMPORT_SUCCESS_TOAST_TITLE,
+                Component.translatable(IMPORT_SUCCESS_TOAST_DESCRIPTION_KEY, importedCount)
+            );
+        }
+    }
+
+    private void showExportSuccess(Path path) {
+        if (this.minecraft != null) {
+            CTransferToast.show(
+                this.minecraft,
+                CTransferToast.Kind.SUCCESS,
+                EXPORT_SUCCESS_TOAST_TITLE,
+                Component.translatable(EXPORT_SUCCESS_TOAST_DESCRIPTION_KEY, displayPath(path))
+            );
+        }
+    }
+
+    private void showExportError(Path path) {
+        if (this.minecraft != null) {
+            CTransferToast.show(
+                this.minecraft,
+                CTransferToast.Kind.FAILURE,
+                EXPORT_FAILED_TOAST_TITLE,
+                Component.translatable(EXPORT_FAILED_TOAST_DESCRIPTION_KEY, displayPath(path))
+            );
+        }
+        this.updateButtonStates();
+    }
+
+    private void showExportDialogError() {
+        if (this.minecraft != null) {
+            CTransferToast.show(
+                this.minecraft,
+                CTransferToast.Kind.FAILURE,
+                EXPORT_FAILED_TOAST_TITLE,
+                Component.translatable(EXPORT_DIALOG_FAILED_TOAST_DESCRIPTION_KEY)
+            );
+        }
+        this.updateButtonStates();
+    }
+
+    private static String displayPath(Path path) {
+        return path.toAbsolutePath().normalize().toString();
     }
 
     private Identifier getSelectedSound() {
@@ -188,16 +706,6 @@ public final class CSingleTrackSelectScreen extends Screen {
         }
 
         return null;
-    }
-
-    private void nextNamespace() {
-        if (this.namespaces.isEmpty()) {
-            return;
-        }
-
-        this.namespaceIndex = (this.namespaceIndex + 1) % this.namespaces.size();
-        this.refreshNamespaceLabel();
-        this.refreshVisibleEntries();
     }
 
     private String getCurrentNamespace() {
@@ -221,7 +729,7 @@ public final class CSingleTrackSelectScreen extends Screen {
         this.minecraft.setScreen(
             new CSingleTrackPlayConfirmScreen(this, selected, (loop, pitch) -> {
                 this.minecraft.setScreen(null);
-                CPlaySoundController.playFromUi(this.minecraft, selected, loop, pitch);
+                CPlaySoundController.playFromUi(this.minecraft, selected, loop, pitch, this.sourceType);
             })
         );
     }
@@ -235,26 +743,51 @@ public final class CSingleTrackSelectScreen extends Screen {
         List<Identifier> sameNamespaceTracks = this.allSounds.stream()
             .filter(id -> id.getNamespace().equals(selected.getNamespace()))
             .toList();
-        this.minecraft.setScreen(new CRenameTrackScreen(this, selected, sameNamespaceTracks, this::refreshVisibleEntries));
+        this.minecraft.setScreen(new CRenameTrackScreen(this, selected, sameNamespaceTracks, this::refreshVisibleEntries, this.sourceType));
+    }
+
+    private void onRestoreSelectedTrackName() {
+        Identifier selected = this.getSelectedSound();
+        if (selected == null || CTrackNameRepository.getCustomName(this.sourceType, selected) == null) {
+            return;
+        }
+
+        try {
+            CTrackNameRepository.renameTrack(
+                this.sourceType,
+                selected,
+                ""
+            );
+            this.refreshVisibleEntries();
+        } catch (IOException | RuntimeException exception) {
+            if (this.minecraft.player != null) {
+                this.minecraft.player.sendSystemMessage(RESTORE_TRACK_NAME_FAILED);
+            }
+        }
     }
 
     private void playUiClickSound() {
         this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
-    static String getDisplayName(Identifier id) {
-        return CTrackNameRepository.getDisplayName(id);
+    private String getDisplayName(Identifier id) {
+        return CTrackNameRepository.getDisplayName(this.sourceType, id);
     }
 
     private final class SoundSelectionList extends ObjectSelectionList<SoundSelectionList.Entry> {
         private SoundSelectionList(Minecraft minecraft, CSingleTrackSelectScreen ignoredScreen, int width, int height) {
-            super(minecraft, width, height, 0, 36);
+            super(minecraft, width, height, 0, LIST_ROW_HEIGHT);
             this.centerListVertically = false;
         }
 
         @Override
         public void updateSize(int width, HeaderAndFooterLayout layout) {
-            this.updateSizeAndPosition(width, layout.getContentHeight(), 0, layout.getHeaderHeight());
+            this.updateSizeAndPosition(
+                width,
+                layout.getContentHeight(),
+                0,
+                layout.getHeaderHeight()
+            );
         }
 
         @Override
@@ -322,10 +855,16 @@ public final class CSingleTrackSelectScreen extends Screen {
                 guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
 
                 int textX = this.getContentX() + 34;
-                guiGraphics.text(font, Component.translatable("screen.custommusicclientsideplayer.view_tracks.track_order", this.order, CSingleTrackSelectScreen.getDisplayName(this.id)), textX, this.getContentY() + 1, COLOR_TEXT_WHITE, false);
+                CListNameRenderer.extract(guiGraphics, font,
+                    Component.translatable("screen.custommusicclientsideplayer.view_tracks.track_order",
+                        this.order, CSingleTrackSelectScreen.this.highlightedName(this.id)),
+                    CTrackNameRepository.getCustomName(CSingleTrackSelectScreen.this.sourceType, this.id) == null
+                        ? COLOR_TEXT_WHITE : 0xFFFFFF55,
+                    textX, this.getContentY() + 1, this.getContentRight(), this.list,
+                    this.list.scrollBarX(), mouseX, mouseY);
                 guiGraphics.text(font, buildDescription(this.id), textX, this.getContentY() + 12, COLOR_TEXT_GRAY, false);
 
-                boolean showHoverOverlay = this.list.minecraft.options.touchscreen().get() || hovered || this.list.getSelected() == this && this.list.isFocused();
+                boolean showHoverOverlay = !this.list.minecraft.getLastInputType().isMouse() || hovered || this.list.getSelected() == this && this.list.isFocused();
                 if (showHoverOverlay) {
                     guiGraphics.fill(this.getContentX(), this.getContentY(), this.getContentX() + 32, this.getContentY() + 32, -1601138544);
                 }
@@ -347,7 +886,9 @@ public final class CSingleTrackSelectScreen extends Screen {
 
             private Component buildDescription(Identifier id) {
                 return Component.translatable(
-                    "screen.custommusicclientsideplayer.common.music_files_from",
+                    CSingleTrackSelectScreen.this.sourceType == CTrackSourceType.OGG_RESOURCE
+                        ? "screen.custommusicclientsideplayer.common.music_file_from"
+                        : "screen.custommusicclientsideplayer.common.sound_event_from",
                     Component.literal(id.getNamespace()).withStyle(style -> style.withBold(true))
                 );
             }
