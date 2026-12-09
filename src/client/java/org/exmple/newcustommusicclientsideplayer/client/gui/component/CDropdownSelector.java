@@ -18,7 +18,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -406,23 +406,15 @@ public final class CDropdownSelector<T> extends AbstractButton {
     }
 
     @Override
-    protected void extractContents(
-        GuiGraphicsExtractor guiGraphics,
-        int mouseX,
-        int mouseY,
-        float partialTick
-    ) {
+    protected void extractContents(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         this.extractCollapsedSprites(guiGraphics, mouseX, mouseY);
         this.extractCollapsedValue(guiGraphics);
         this.extractArrow(guiGraphics);
 
         if (!this.overlayManagedByHost) {
-            this.extractExpandedOverlay(
-                guiGraphics,
-                mouseX,
-                mouseY,
-                partialTick
-            );
+            this.extractExpandedOverlay(guiGraphics);
         }
     }
 
@@ -430,12 +422,7 @@ public final class CDropdownSelector<T> extends AbstractButton {
      * Extracts only the expanded popup on a new stratum. A host coordinator
      * calls this after the screen's normal renderables have been extracted.
      */
-    public void extractExpandedOverlay(
-        GuiGraphicsExtractor guiGraphics,
-        int mouseX,
-        int mouseY,
-        float partialTick
-    ) {
+    public void extractExpandedOverlay(GuiGraphicsExtractor guiGraphics) {
         if (!this.visible || !this.model.isExpanded()) {
             return;
         }
@@ -450,7 +437,7 @@ public final class CDropdownSelector<T> extends AbstractButton {
 
         guiGraphics.nextStratum();
         guiGraphics.requestCursor(CursorTypes.ARROW);
-        this.extractExpandedList(guiGraphics, mouseX, mouseY, layout);
+        this.extractExpandedList(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), layout);
     }
 
     private void extractCollapsedValue(GuiGraphicsExtractor guiGraphics) {
@@ -529,7 +516,7 @@ public final class CDropdownSelector<T> extends AbstractButton {
         boolean highlighted
     ) {
         guiGraphics.blitSprite(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             BUTTON_SPRITES.get(this.active, highlighted),
             x,
             this.getY(),
@@ -621,7 +608,7 @@ public final class CDropdownSelector<T> extends AbstractButton {
         layout.scrollbar().ifPresent(scrollbar -> {
             Rect track = scrollbar.trackBounds();
             guiGraphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 SCROLLER_BACKGROUND_SPRITE,
                 track.x(),
                 track.y(),
@@ -631,7 +618,7 @@ public final class CDropdownSelector<T> extends AbstractButton {
 
             Rect thumb = scrollbar.thumbBounds();
             guiGraphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 SCROLLER_SPRITE,
                 thumb.x(),
                 thumb.y(),

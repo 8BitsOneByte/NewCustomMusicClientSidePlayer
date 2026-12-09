@@ -1,16 +1,14 @@
 package org.exmple.newcustommusicclientsideplayer.client.customnowplayingtoast;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.ColorLerper;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.client.gui.screens.PauseScreen;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
 import org.exmple.newcustommusicclientsideplayer.client.config.CNowPlayingToastMode;
@@ -21,13 +19,12 @@ public final class CCustomNowPlayingToast implements Toast {
     private static final Object TOKEN = new Object();
     private static final Identifier NOW_PLAYING_BACKGROUND_SPRITE = Identifier.withDefaultNamespace("toast/now_playing");
     private static final Identifier MUSIC_NOTES_SPRITE = Identifier.parse("icon/music_notes");
-    private static final RenderPipeline GUI_TEXTURED = RenderPipelines.GUI_TEXTURED;
     private static final int MAX_WIDTH = 200;
     private static final int HEIGHT = 30;
     private static final int MUSIC_NOTES_SIZE = 16;
     private static final int TEXT_X = 30;
     private static final int RIGHT_PADDING = 7;
-    private static final int TEXT_COLOR = DyeColor.LIGHT_GRAY.getTextColor();
+    private static final int TEXT_COLOR = 0xFFD3D3D3;
     private static final int VISIBILITY_DURATION_MS = 5000;
     private static final long MUSIC_COLOR_CHANGE_FREQUENCY_MS = 25L;
     private static final String ELLIPSIS = "...";
@@ -116,8 +113,8 @@ public final class CCustomNowPlayingToast implements Toast {
     private static void extractCard(GuiGraphicsExtractor graphics, Font font, Component title, int x, int y) {
         tickMusicNotes();
         int width = getWidth(font, title);
-        graphics.blitSprite(GUI_TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, x, y, width, HEIGHT);
-        graphics.blitSprite(GUI_TEXTURED, MUSIC_NOTES_SPRITE, x + 7, y + 7,
+        graphics.blitSprite(GuiPipeline.TEXTURED, NOW_PLAYING_BACKGROUND_SPRITE, x, y, width, HEIGHT);
+        graphics.blitSprite(GuiPipeline.TEXTURED, MUSIC_NOTES_SPRITE, x + 7, y + 7,
             MUSIC_NOTES_SIZE, MUSIC_NOTES_SIZE, musicNoteColor);
         graphics.text(font, fitToWidth(font, title.getString(), width - TEXT_X - RIGHT_PADDING),
             x + TEXT_X, y + 11, TEXT_COLOR);

@@ -78,8 +78,8 @@ public final class CCreatePlaylistScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
         CTrackSourcePresentation.header(guiGraphics, this.minecraft, this.sourceType);
         guiGraphics.centeredText(this.font, this.title, this.width / 2, 50, -1);
         guiGraphics.centeredText(this.font, NAME_LABEL, this.width / 2, 142, -1);

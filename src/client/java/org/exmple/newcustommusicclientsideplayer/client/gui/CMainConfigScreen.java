@@ -107,9 +107,9 @@ public final class CMainConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
         this.synchronizeModrinthUpdateDisplay();
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(guiGraphics);
         CUpdateBadgeRenderer.render(guiGraphics, this.modrinthButton, this.updateStatus);
     }
 

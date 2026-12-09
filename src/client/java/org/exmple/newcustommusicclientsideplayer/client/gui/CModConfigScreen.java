@@ -17,10 +17,8 @@ import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
 import org.exmple.newcustommusicclientsideplayer.client.config.CConfigImportException;
 import org.exmple.newcustommusicclientsideplayer.client.config.CConfigImportPreview;
@@ -131,7 +129,6 @@ public final class CModConfigScreen extends Screen {
     private static final int FOOTER_GROUP_SPACING = 24;
     private static final int CONTENT_WIDTH = OPTION_WIDTH * 2 + SPACING;
     private static final int SEPARATOR_HEIGHT = 2;
-    private static final int SEPARATOR_TEXTURE_WIDTH = 32;
 
     private final Screen parent;
     private final CModConfigRepository repository;
@@ -332,15 +329,10 @@ public final class CModConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(
-        GuiGraphicsExtractor guiGraphics,
-        int mouseX,
-        int mouseY,
-        float partialTick
-    ) {
-        this.extractSeparators(guiGraphics);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        this.extractListSeparators(guiGraphics, this.layout, SEPARATOR_HEIGHT);
         this.updateButtonStates();
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(guiGraphics);
     }
 
     @Override
@@ -684,39 +676,5 @@ public final class CModConfigScreen extends Screen {
         if (this.minecraft != null) {
             this.minecraft.gui.setScreen(this.parent);
         }
-    }
-
-    private void extractSeparators(GuiGraphicsExtractor guiGraphics) {
-        Identifier headerSeparator = this.minecraft.level == null
-            ? HEADER_SEPARATOR
-            : INWORLD_HEADER_SEPARATOR;
-        Identifier footerSeparator = this.minecraft.level == null
-            ? FOOTER_SEPARATOR
-            : INWORLD_FOOTER_SEPARATOR;
-
-        guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
-            headerSeparator,
-            0,
-            this.layout.getHeaderHeight() - SEPARATOR_HEIGHT,
-            0.0F,
-            0.0F,
-            this.width,
-            SEPARATOR_HEIGHT,
-            SEPARATOR_TEXTURE_WIDTH,
-            SEPARATOR_HEIGHT
-        );
-        guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
-            footerSeparator,
-            0,
-            this.height - this.layout.getFooterHeight(),
-            0.0F,
-            0.0F,
-            this.width,
-            SEPARATOR_HEIGHT,
-            SEPARATOR_TEXTURE_WIDTH,
-            SEPARATOR_HEIGHT
-        );
     }
 }

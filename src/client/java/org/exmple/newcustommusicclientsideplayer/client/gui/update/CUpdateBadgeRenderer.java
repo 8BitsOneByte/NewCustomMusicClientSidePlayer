@@ -2,7 +2,7 @@ package org.exmple.newcustommusicclientsideplayer.client.gui.update;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
 import org.exmple.newcustommusicclientsideplayer.client.update.CUpdateStatus;
@@ -25,6 +25,6 @@ public final class CUpdateBadgeRenderer {
 
         int x = button.getX() + button.getWidth() - RIGHT_PADDING - ICON_SIZE;
         int y = button.getY() + (button.getHeight() - ICON_SIZE) / 2;
-        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, UPDATE_AVAILABLE_SPRITE, x, y, ICON_SIZE, ICON_SIZE);
+        guiGraphics.blitSprite(GuiPipeline.TEXTURED, UPDATE_AVAILABLE_SPRITE, x, y, ICON_SIZE, ICON_SIZE);
     }
 }

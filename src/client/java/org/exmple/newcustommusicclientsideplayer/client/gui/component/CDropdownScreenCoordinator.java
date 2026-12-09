@@ -143,19 +143,9 @@ public final class CDropdownScreenCoordinator {
     /**
      * Extracts expanded popups after all normal screen content.
      */
-    public void extractOverlays(
-        GuiGraphicsExtractor guiGraphics,
-        int mouseX,
-        int mouseY,
-        float partialTick
-    ) {
+    public void extractOverlays(GuiGraphicsExtractor guiGraphics) {
         for (CDropdownSelector<?> dropdown : this.dropdowns) {
-            dropdown.extractExpandedOverlay(
-                guiGraphics,
-                mouseX,
-                mouseY,
-                partialTick
-            );
+            dropdown.extractExpandedOverlay(guiGraphics);
         }
     }
 

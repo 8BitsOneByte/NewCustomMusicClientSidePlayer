@@ -23,7 +23,7 @@ import net.minecraft.client.gui.layouts.SpacerElement;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -205,9 +205,9 @@ public class CPlaylistConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
         this.updateButtonStates();
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(guiGraphics);
         CTrackSourcePresentation.header(guiGraphics, this.minecraft, this.sourceType);
         this.extractTransferButtonIcon(guiGraphics, this.importButton, IMPORT_ICON);
         this.extractTransferButtonIcon(guiGraphics, this.exportButton, EXPORT_ICON);
@@ -277,7 +277,7 @@ public class CPlaylistConfigScreen extends Screen {
     }
 
     private void extractTransferButtonIcon(GuiGraphicsExtractor guiGraphics, Button button, Identifier icon) {
-        if (button == null || !button.visible) {
+        if (button == null || !button.isVisible()) {
             return;
         }
 
@@ -285,7 +285,7 @@ public class CPlaylistConfigScreen extends Screen {
         int iconX = button.getX() + (button.getWidth() - iconSize) / 2;
         int iconY = button.getY() + (button.getHeight() - iconSize) / 2;
         guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             icon,
             iconX,
             iconY,
@@ -741,7 +741,7 @@ public class CPlaylistConfigScreen extends Screen {
 
     private void playUiClickSound() {
         if (this.minecraft != null) {
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
         }
     }
 
@@ -811,7 +811,7 @@ public class CPlaylistConfigScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
                 guiGraphics.centeredText(this.screen.font, Component.translatable("screen.custommusicclientsideplayer.config_playlists.empty"), this.getX() + this.getWidth() / 2, this.getContentYMiddle() - 4, 0xFF808080);
             }
 
@@ -831,9 +831,11 @@ public class CPlaylistConfigScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+                int mouseX = guiGraphics.mouseX();
+                int mouseY = guiGraphics.mouseY();
                 Font font = this.screen.font;
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, LIST_ICON, this.getContentX(), this.getContentY(), 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+                guiGraphics.blit(GuiPipeline.TEXTURED, LIST_ICON, this.getContentX(), this.getContentY(), 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
 
                 int textX = this.getContentX() + ICON_SIZE + 6;
                 CListNameRenderer.extract(guiGraphics, font,
@@ -852,24 +854,24 @@ public class CPlaylistConfigScreen extends Screen {
                     boolean overMoveDown = this.screen.canMovePlaylistDown(this.summary.name()) && mouseOverMoveDownIcon(localX, localY);
                     boolean overView = mouseOverViewIcon(localX, localY) && !overMoveUp && !overMoveDown;
                     if (overView) {
-                        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, VIEW_HIGHLIGHTED_SPRITE, this.getContentX() + VIEW_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
+                        guiGraphics.blitSprite(GuiPipeline.TEXTURED, VIEW_HIGHLIGHTED_SPRITE, this.getContentX() + VIEW_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
                     } else {
-                        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, VIEW_SPRITE, this.getContentX() + VIEW_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
+                        guiGraphics.blitSprite(GuiPipeline.TEXTURED, VIEW_SPRITE, this.getContentX() + VIEW_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
                     }
 
                     if (this.screen.canMovePlaylistUp(this.summary.name())) {
                         if (overMoveUp) {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP_HIGHLIGHTED_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_UP_HIGHLIGHTED_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
                         } else {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_UP_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
                         }
                     }
 
                     if (this.screen.canMovePlaylistDown(this.summary.name())) {
                         if (overMoveDown) {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_HIGHLIGHTED_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_DOWN_HIGHLIGHTED_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
                         } else {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_DOWN_SPRITE, this.getContentX() + MOVE_RENDER_X_OFFSET, this.getContentY(), ICON_SIZE, ICON_SIZE);
                         }
                     }
                 }

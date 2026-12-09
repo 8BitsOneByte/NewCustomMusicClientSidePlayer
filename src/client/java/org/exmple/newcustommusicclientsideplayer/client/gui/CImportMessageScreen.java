@@ -146,18 +146,13 @@ public class CImportMessageScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(
-        GuiGraphicsExtractor guiGraphics,
-        int mouseX,
-        int mouseY,
-        float partialTick
-    ) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
         if (this.subtitleWidget != null) {
             Component subtitle = this.subtitle();
             this.subtitleWidget.setMessage(subtitle == null ? Component.empty() : subtitle);
             this.centerSubtitleWidget();
         }
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(guiGraphics);
     }
 
     @Override
@@ -308,13 +303,7 @@ public class CImportMessageScreen extends Screen {
             }
 
             @Override
-            public void extractContent(
-                GuiGraphicsExtractor guiGraphics,
-                int mouseX,
-                int mouseY,
-                boolean hovered,
-                float delta
-            ) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
                 guiGraphics.text(
                     this.list.font,
                     this.message,

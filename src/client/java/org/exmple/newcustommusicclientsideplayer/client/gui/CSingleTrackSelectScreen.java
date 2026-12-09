@@ -27,7 +27,7 @@ import net.minecraft.client.gui.layouts.SpacerElement;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -261,16 +261,17 @@ public final class CSingleTrackSelectScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         this.updateButtonStates();
         boolean mouseCoveredByDropdown =
             this.dropdownCoordinator.isMouseOverExpandedOverlay(mouseX, mouseY);
-        super.extractRenderState(
-            guiGraphics,
-            mouseCoveredByDropdown ? Integer.MIN_VALUE : mouseX,
-            mouseCoveredByDropdown ? Integer.MIN_VALUE : mouseY,
-            partialTick
-        );
+        if (mouseCoveredByDropdown) {
+            guiGraphics.extractWithoutMouse(() -> super.extractRenderState(guiGraphics));
+        } else {
+            super.extractRenderState(guiGraphics);
+        }
         guiGraphics.text(this.font, Component.translatable("screen.custommusicclientsideplayer.singletrack.track_source"), 8, 8, COLOR_TEXT_WHITE, false);
         boolean ogg = this.sourceType == CTrackSourceType.OGG_RESOURCE;
         guiGraphics.text(this.font, Component.translatable("screen.custommusicclientsideplayer.mod_config.track_source."
@@ -278,12 +279,7 @@ public final class CSingleTrackSelectScreen extends Screen {
             8, 8 + this.font.lineHeight + 2, COLOR_TEXT_WHITE, false);
         this.extractTransferButtonIcon(guiGraphics, this.importButton, IMPORT_ICON);
         this.extractTransferButtonIcon(guiGraphics, this.exportButton, EXPORT_ICON);
-        this.dropdownCoordinator.extractOverlays(
-            guiGraphics,
-            mouseX,
-            mouseY,
-            partialTick
-        );
+        this.dropdownCoordinator.extractOverlays(guiGraphics);
     }
 
     @Override
@@ -464,7 +460,7 @@ public final class CSingleTrackSelectScreen extends Screen {
     }
 
     private void extractTransferButtonIcon(GuiGraphicsExtractor guiGraphics, Button button, Identifier icon) {
-        if (button == null || !button.visible) {
+        if (button == null || !button.isVisible()) {
             return;
         }
 
@@ -472,7 +468,7 @@ public final class CSingleTrackSelectScreen extends Screen {
         int iconX = button.getX() + (button.getWidth() - iconSize) / 2;
         int iconY = button.getY() + (button.getHeight() - iconSize) / 2;
         guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             icon,
             iconX,
             iconY,
@@ -768,7 +764,7 @@ public final class CSingleTrackSelectScreen extends Screen {
     }
 
     private void playUiClickSound() {
-        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
     }
 
     private String getDisplayName(Identifier id) {
@@ -827,7 +823,7 @@ public final class CSingleTrackSelectScreen extends Screen {
 
         private final class EmptyEntry extends Entry {
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
                 guiGraphics.centeredText(CSingleTrackSelectScreen.this.font, Component.translatable("screen.custommusicclientsideplayer.playlist_editor.empty"), this.getX() + this.getWidth() / 2, this.getContentYMiddle() - 4, COLOR_TEXT_GRAY);
             }
 
@@ -850,10 +846,12 @@ public final class CSingleTrackSelectScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+                int mouseX = guiGraphics.mouseX();
+                int mouseY = guiGraphics.mouseY();
                 Font font = CSingleTrackSelectScreen.this.font;
                 Identifier icon = this.id.getNamespace().equals("minecraft") ? MC_MUS_ICON : OTHER_MUS_ICON;
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
+                guiGraphics.blit(GuiPipeline.TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
 
                 int textX = this.getContentX() + 34;
                 CListNameRenderer.extract(guiGraphics, font,

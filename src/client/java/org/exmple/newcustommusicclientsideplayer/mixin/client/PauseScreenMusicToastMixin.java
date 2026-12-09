@@ -23,7 +23,7 @@ public abstract class PauseScreenMusicToastMixin extends Screen {
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void newcustommusicclientsideplayer$extractCurrentTrack(
-        GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo callbackInfo
+        GuiGraphicsExtractor graphics, CallbackInfo callbackInfo
     ) {
         if (((PauseScreen) (Object) this).showsPauseMenu()) {
             this.newcustommusicclientsideplayer$musicDisplay.extract(graphics, this.font, this.width);

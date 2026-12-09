@@ -21,7 +21,7 @@ import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -193,26 +193,22 @@ public class CPlaylistTestScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         if (this.sourceType == CTrackSourceType.OGG_RESOURCE
             && this.catalogResources != CTrackSourcePresentation.resources(this.minecraft, this.sourceType)) {
             this.reloadLists();
         }
         boolean mouseCoveredByDropdown =
             this.dropdownCoordinator.isMouseOverExpandedOverlay(mouseX, mouseY);
-        super.extractRenderState(
-            guiGraphics,
-            mouseCoveredByDropdown ? Integer.MIN_VALUE : mouseX,
-            mouseCoveredByDropdown ? Integer.MIN_VALUE : mouseY,
-            partialTick
-        );
+        if (mouseCoveredByDropdown) {
+            guiGraphics.extractWithoutMouse(() -> super.extractRenderState(guiGraphics));
+        } else {
+            super.extractRenderState(guiGraphics);
+        }
         CTrackSourcePresentation.header(guiGraphics, this.minecraft, this.sourceType);
-        this.dropdownCoordinator.extractOverlays(
-            guiGraphics,
-            mouseX,
-            mouseY,
-            partialTick
-        );
+        this.dropdownCoordinator.extractOverlays(guiGraphics);
     }
 
     @Override
@@ -465,7 +461,7 @@ public class CPlaylistTestScreen extends Screen {
 
     private void playUiClickSound() {
         if (this.minecraft != null) {
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
         }
     }
 
@@ -548,7 +544,9 @@ public class CPlaylistTestScreen extends Screen {
              * the centered text that is actually visible.
              */
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+                int mouseX = guiGraphics.mouseX();
+                int mouseY = guiGraphics.mouseY();
                 int textAreaLeft = this.getContentX() + HORIZONTAL_PADDING;
                 int textAreaRight = Math.max(
                     textAreaLeft,
@@ -600,7 +598,7 @@ public class CPlaylistTestScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
                 guiGraphics.centeredText(this.font, this.text, this.getX() + this.getWidth() / 2, this.getContentYMiddle() - this.font.lineHeight / 2, COLOR_TEXT_GRAY);
             }
 
@@ -622,7 +620,9 @@ public class CPlaylistTestScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+                int mouseX = guiGraphics.mouseX();
+                int mouseY = guiGraphics.mouseY();
                 String fileName = this.list.screen.getDisplayName(this.id);
                 boolean missingNamespace = this.list.playlistSide && this.list.screen.namespaces.stream().noneMatch(namespace -> namespace.equals(this.id.getNamespace()));
                 boolean unplayableTrack = this.list.playlistSide && !CPlaySoundController.isTrackPlayable(this.list.minecraft, this.id, this.list.screen.sourceType);
@@ -631,7 +631,7 @@ public class CPlaylistTestScreen extends Screen {
                 }
 
                 Identifier icon = this.id.getNamespace().equals("minecraft") ? MC_MUS_ICON : OTHER_MUS_ICON;
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
+                guiGraphics.blit(GuiPipeline.TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
 
                 int textX = this.getContentX() + 34;
                 boolean nameTooltip = CListNameRenderer.extract(guiGraphics, this.font,
@@ -658,30 +658,30 @@ public class CPlaylistTestScreen extends Screen {
 
                     if (!this.list.playlistSide) {
                         if (mouseOverIcon(localX, localY, 32)) {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, SELECT_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, SELECT_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                         } else {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, SELECT_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, SELECT_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                         }
                     } else {
                         if (mouseOverLeftHalf(localX, localY, 32)) {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, UNSELECT_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, UNSELECT_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                         } else {
-                            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, UNSELECT_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                            guiGraphics.blitSprite(GuiPipeline.TEXTURED, UNSELECT_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                         }
 
                         if (this.list.screen.canMoveUp(this.id)) {
                             if (mouseOverTopRightQuarter(localX, localY, 32)) {
-                                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                                guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_UP_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                             } else {
-                                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                                guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_UP_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                             }
                         }
 
                         if (this.list.screen.canMoveDown(this.id)) {
                             if (mouseOverBottomRightQuarter(localX, localY, 32)) {
-                                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                                guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_DOWN_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                             } else {
-                                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
+                                guiGraphics.blitSprite(GuiPipeline.TEXTURED, MOVE_DOWN_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                             }
                         }
                     }

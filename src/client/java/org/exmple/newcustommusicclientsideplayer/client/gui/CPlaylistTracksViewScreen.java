@@ -14,7 +14,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -98,8 +98,8 @@ public final class CPlaylistTracksViewScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         CTrackSourcePresentation.header(graphics, this.minecraft, this.sourceType);
     }
 
@@ -211,7 +211,7 @@ public final class CPlaylistTracksViewScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
                 guiGraphics.centeredText(this.screen.font, Component.translatable("screen.custommusicclientsideplayer.view_tracks.empty"), this.getX() + this.getWidth() / 2, this.getContentYMiddle() - 4, 0xFF808080);
             }
 
@@ -233,7 +233,9 @@ public final class CPlaylistTracksViewScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float delta) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+                int mouseX = guiGraphics.mouseX();
+                int mouseY = guiGraphics.mouseY();
                 Font font = this.screen.font;
                 boolean missingNamespace = !this.screen.availableNamespaces.contains(this.track.getNamespace());
                 boolean unplayableTrack = !CPlaySoundController.isTrackPlayable(this.screen.minecraft, this.track, this.screen.sourceType);
@@ -242,7 +244,7 @@ public final class CPlaylistTracksViewScreen extends Screen {
                 }
 
                 Identifier icon = this.track.getNamespace().equals("minecraft") ? MC_MUS_ICON : OTHER_MUS_ICON;
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
+                guiGraphics.blit(GuiPipeline.TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
 
                 int textX = this.getContentX() + 34;
                 boolean nameTooltip = CListNameRenderer.extract(guiGraphics, font,

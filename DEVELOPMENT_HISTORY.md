@@ -541,3 +541,24 @@ This entry records maintenance completed during the `1.4.4-beta2` stabilization 
 ### Modrinth project description
 
 - Expanded the Modrinth project description with vanilla audio, direct OGG playback, playlist management, and practical usage questions.
+
+## 1.6.1
+
+### Minecraft 26.4 port
+
+- Ported 1.5.2 for Minecraft 26.3 to Minecraft 26.4. The development environment uses Java 25, Fabric Loader 0.20.1, Fabric API 0.169.2+26.4, Loom 1.19.7 and Gradle 9.8.0. Machine-local JVM settings are selected by Minecraft version.
+- Set the Gradle daemon JVM criterion to Java 25 so the wrapper selects a compatible JDK before loading Loom.
+- Archived the final 26.3 source at `c0d8b6c` on `mc-26.3`. The 26.3 development client uses a separate checkout and game directory. The main project uses its existing `run` directory for 26.4.
+- Updated screens, list entries and dropdowns to read the pointer position from the GUI extractor. An open dropdown suppresses hover effects on the content drawn beneath it, then draws its own hover state with the original pointer position. Screen icons and music toasts use the 26.4 textured GUI pipeline.
+- The configuration screen uses the 26.4 screen layout API to draw its two-pixel header and footer separators with the appropriate menu or in-world textures.
+- The playlist and single-track screens use the 26.4 widget visibility accessor to draw import and export icons only when their buttons are visible.
+- Adapted playback to the new sound selection callback. Sound events use Minecraft's selection logic. Direct OGG playback supplies the selected streaming sound and its event before reporting a successful selection.
+
+### Verification record
+
+- Parsed all 99 client Java sources without syntax diagnostics. Checked the GUI and sound callback signatures, the injection targets of all 11 client mixins, and the five redirected call sites against the Minecraft 26.4 client. Resource JSON validation passed.
+- With PowerShell's `JAVA_HOME` pointing to Java 21, `gradlew.bat help --offline` selected the installed JBR 25.0.2 daemon, loaded Loom 1.19.7 and completed successfully.
+
+### Release
+
+- Published 1.6.1 for Minecraft 26.4 as a stable release on Modrinth.

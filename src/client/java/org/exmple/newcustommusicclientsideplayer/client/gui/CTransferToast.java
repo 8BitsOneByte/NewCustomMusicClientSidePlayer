@@ -5,7 +5,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -77,7 +77,7 @@ public final class CTransferToast implements Toast {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, Font font, long time) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND_SPRITE, 0, 0, this.width(), this.height());
+        graphics.blitSprite(GuiPipeline.TEXTURED, BACKGROUND_SPRITE, 0, 0, this.width(), this.height());
         graphics.text(font, fitToWidth(font, this.title.getString(), TEXT_WIDTH), TEXT_X, TITLE_Y, this.titleColor(), false);
         graphics.text(font, fitToWidth(font, this.description.getString(), TEXT_WIDTH), TEXT_X, DESCRIPTION_Y, DESCRIPTION_COLOR, false);
         graphics.fakeItem(this.icon(), ICON_X, ICON_Y);

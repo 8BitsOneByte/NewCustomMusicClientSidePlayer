@@ -22,17 +22,17 @@ public final class CManagedSoundInstance extends SimpleSoundInstance {
     }
 
     @Override
-    public WeighedSoundEvents getOrResolve(SoundManager manager) {
+    public boolean resolveAndSelectSound(SoundManager manager) {
         if (trackSource == CTrackSourceType.SOUND_EVENT)
-            return super.getOrResolve(manager);
+            return super.resolveAndSelectSound(manager);
         String path = identifier.getPath();
         Identifier location = Identifier.fromNamespaceAndPath(identifier.getNamespace(), path.substring(7, path.length() - 4));
         sound = new Sound(location,
             ConstantFloat.of(1.0F), ConstantFloat.of(1.0F),
             1, Sound.Type.FILE, true, false, 16);
-        soundEvent = new WeighedSoundEvents(identifier, null);
+        soundEvent = new WeighedSoundEvents(null);
         soundEvent.addSound(sound);
-        return soundEvent;
+        return true;
     }
 
     CManagedSoundInstance(

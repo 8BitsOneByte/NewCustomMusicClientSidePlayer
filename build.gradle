@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.21'
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
     id 'maven-publish'
 }
 
@@ -11,7 +11,7 @@ base {
 }
 
 // Optional machine-local runtime settings, kept separate from distributable mod configuration.
-def devRuntimeFile = file('dev-runtime.local.json')
+def devRuntimeFile = file("dev-runtime.${project.minecraft_version}.local.json")
 def devRuntime = devRuntimeFile.exists()
         ? new groovy.json.JsonSlurper().parse(devRuntimeFile)
         : null
@@ -21,7 +21,7 @@ loom {
 
     runs {
         client {
-            // Minecraft 26.3 declares these JVM requirements in its version manifest.
+            // Minecraft 26.4 declares these JVM requirements in its version manifest.
             vmArgs '-XX:StackShadowPages=32', '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED'
             if (devRuntime != null) {
                 vmArgs devRuntime.jvmArgs

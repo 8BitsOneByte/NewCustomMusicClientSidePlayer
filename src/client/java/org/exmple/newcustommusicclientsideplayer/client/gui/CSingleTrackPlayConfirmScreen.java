@@ -98,8 +98,8 @@ public final class CSingleTrackPlayConfirmScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
 
         if (this.pitchError != null && this.pitchBox != null) {
             guiGraphics.text(this.font, this.pitchError, this.pitchBox.getX(), this.pitchBox.getY() + 24, 0xFFFF5555, false);
