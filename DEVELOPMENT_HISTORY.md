@@ -229,3 +229,16 @@
 | Vanilla music | Starting a mod track stopped the active vanilla song. The music manager resumed normal playback after the mod track stopped. |
 | Update selection | Ten offline checks covered the installed beta, release eligibility and mixed game versions. For a stable 26.1.2 installation, the checker selected the compatible Fabric release from a list that also contained newer releases for 26.2 and 26.3. |
 | Reference comparison | Compared all 113 source and resource files against 1.5.2. After the streaming change, 88 matched after line-ending normalization. Each language retained all 294 translations from 1.5.2. |
+
+### December 9–10, 2026: backport and release timeline
+
+Times are in UTC+8. The 26.1.2 backport supplied the stream refill that later shipped on 26.4. The two versions reached Modrinth in the opposite order.
+
+| Date and time | Development or release milestone |
+| --- | --- |
+| Dec 9, 23:31 | Saved the 1.3.5-beta1 backport of 1.5.2 on `mc-26.1.2` (`c2e6f50`), including the sound-executor refill for the current stream during long world saves. |
+| Dec 9, 23:32 | Archived the 1.5.2 source for Minecraft 26.3 at `c0d8b6c` on `mc-26.3` and moved development of the 26.4 port to `main`. |
+| Dec 10, 00:15 | Published [1.6.1](https://modrinth.com/mod/new-custom-music-client-side-player/version/dtdSSlLz) as the stable 26.4 port of 1.5.2. With **Keep Playing in Game Menu** enabled, the current track continued after disconnecting and the playlist waited for a world before starting the next track. |
+| Dec 10, 02:06 | Recorded the 1.6.1 stable source (`a6e93ef`) and the subsequent 1.6.2-snapshot1 changes (`d32e3d2`) in separate commits on `main`. The snapshot brought the 26.1.2 refill to 26.4 and used the client tick to advance playlists at the title screen. The English and Chinese tooltips dropped the old world-entry requirement. |
+| Dec 10, 02:13 | Published [1.6.2-snapshot1](https://modrinth.com/mod/new-custom-music-client-side-player/version/18Cv6KWm) for Minecraft 26.4 as an alpha. |
+| Dec 10, 02:22 | Published [1.3.5-beta1](https://modrinth.com/mod/new-custom-music-client-side-player/version/B0JVHWSN) for Minecraft 26.1.2 as a beta. Its refill keeps the current stream supplied during a world save. Automatic playlist advancement still waits for world entry, as described in its tooltip. |
