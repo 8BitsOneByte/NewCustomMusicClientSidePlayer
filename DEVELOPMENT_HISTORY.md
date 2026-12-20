@@ -293,3 +293,10 @@ This entry records small, low-risk maintenance completed while `1.4.4-beta2` rem
 - On September 23, 2026, we preserved the final Minecraft 26.2 source on the local `26.2` branch before moving development to Minecraft 26.3. On September 24, we documented this approach for future migrations.
 - On November 14, 2026, we adopted a branch for each Minecraft version as its main development cycle ends. `main` tracks the latest Minecraft version from Mojang. We maintain older versions on `mc-<version>` branches for backports and fixes. We created `mc-26.1.2` and `mc-26.2` that day.
 - On November 19, 2026, we completed the backport of the mod’s 1.5.2 feature set from Minecraft 26.3 to Minecraft 26.2 as `1.4.5-beta1`.
+
+## 1.4.5
+
+### Minecraft 26.2 development client
+
+- Updated Fabric Loom to 1.17.21 and the Gradle wrapper to 9.6.1. The development client now resolves Mojang's FreeType build (`3.4.1-mojang-2.15.0.3`) from the Minecraft libraries repository.
+- On Windows with Java 25 and the IntelliJ IDEA coroutine debugger initialization script, Gradle resolved the `runClient` JVM arguments and all 150 files on the client runtime classpath. The FreeType Java library and its Windows x64, ARM64 and x86 native JARs matched the SHA-1 hashes in the Minecraft 26.2 manifest.
