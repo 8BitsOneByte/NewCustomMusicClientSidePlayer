@@ -57,29 +57,8 @@ public final class CPlaylistRepository {
         return STORE.get(name, currentSource());
     }
 
-    public static synchronized List<Identifier> getSoundEventPlaylist(String name) throws IOException {
-        Optional<CPlaylistData> playlist = STORE.get(name, CTrackSourceType.SOUND_EVENT);
-        if (playlist.isEmpty()) {
-            return List.of();
-        }
-        if (playlist.get().sourceType() != CTrackSourceType.SOUND_EVENT) {
-            throw new CPlaylistStorageException(CPlaylistStorageException.Reason.SOURCE_MISMATCH);
-        }
-        return playlist.get().tracks();
-    }
-
-    public static synchronized void savePlaylist(String name, List<Identifier> tracks) throws IOException {
-        STORE.save(name, new CPlaylistData(CTrackSourceType.SOUND_EVENT, tracks, System.currentTimeMillis()));
-    }
-
     public static synchronized void savePlaylist(String name, CPlaylistData playlist) throws IOException {
         STORE.save(name, playlist);
-    }
-
-    public static synchronized void renameSoundEventPlaylist(String oldName, String newName, List<Identifier> tracks)
-        throws IOException {
-        STORE.rename(oldName, newName,
-            new CPlaylistData(CTrackSourceType.SOUND_EVENT, tracks, System.currentTimeMillis()));
     }
 
     private static CTrackSourceType currentSource() {

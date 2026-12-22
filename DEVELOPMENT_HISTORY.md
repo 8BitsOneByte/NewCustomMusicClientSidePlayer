@@ -603,3 +603,32 @@ This entry records maintenance completed during the `1.4.4-beta2` stabilization 
 ### Wiki
 
 - Updated the stable guides for 1.6.1 on Minecraft 26.4 and added a 1.6.2-snapshot1 preview covering title-screen playback, menu hotkeys and session feedback.
+
+## 1.6.2-snapshot2
+
+### Development goals
+
+- Our goal for this snapshot is to refactor the code while preserving existing behavior wherever possible, reduce accumulated technical debt, fix bugs and build reusable infrastructure that makes future features easier to add.
+
+### Deprecated playlist command and confirmation screen
+
+- Removed `CPlaylistGuiCommand`, the unregistered test command for opening `CPlaylistTestScreen` with an empty playlist. The playlist command and the playlist management screen open the editor with the selected playlist, its track source and a save callback.
+- Removed `CPlayPlaylistConfirmScreen`, the old dialog that offered Loop, Don't Loop and Cancel. The playlist management screen uses `CPlaylistPlayInstanceScreen` to select the starting track, loop and shuffle settings.
+
+### Playlist storage and playback
+
+- Removed three sound-event-specific methods from `CPlaylistRepository`. `getSoundEventPlaylist(String)` returned a track list or an empty list for a missing playlist. `getPlaylist(String, CTrackSourceType)` returns an `Optional<CPlaylistData>` so callers can distinguish a missing playlist from an empty one.
+- Removed `savePlaylist(String, List<Identifier>)` and `renameSoundEventPlaylist(String, String, List<Identifier>)`. Both created sound event playlists with the current timestamp. The editor passes the source, ordered tracks and modification time together to `savePlaylist(String, CPlaylistData)` and `renamePlaylist(String, String, CPlaylistData)`.
+- Removed the four-, five- and six-argument overloads of both `CPlaySoundController.playPlaylist` and `CPlaySoundController.playPlaylistFromUi`. These overloads supplied a starting index of zero, disabled shuffle or defaulted to `SOUND_EVENT` when the corresponding argument was omitted. The command and screen each pass the playlist name, tracks, loop flag, shuffle flag, zero-based starting index and track source alongside the command source or Minecraft client.
+- Removed the unused public `getLastSessionMode()` accessor. The controller reads `lastSessionMode` internally to select the single-track or playlist label when playback finishes naturally.
+
+### Imports and translations
+
+- Removed five unused imports across four files. These were `java.util.Objects` in `CPlaylistTestScreen`, `CUpdatePolicy` in `CUpdateTooltipBuilder`, `java.io.Reader` in `CTrackNameRepository`, and `java.util.LinkedHashMap` and `java.util.Map` in `CTrackNameTransferData`.
+- Removed the test command feedback key `command.custommusicclientsideplayer.cplaylistgui.opened` from `en_us.json` and `zh_cn.json`. Removed four keys for the old playlist dialog from both files under `screen.custommusicclientsideplayer.play_confirm.` with the suffixes `message`, `loop`, `dont_loop` and `cancel`.
+
+### Verification record
+
+- Parsed all 101 remaining Java sources with Tree-sitter without syntax diagnostics. Checked references to the removed classes and methods. Both playlist playback calls use the seven-argument signatures, and all three playlist save calls pass `CPlaylistData`.
+- Parsed both language files and checked for duplicate keys. Each file went from 305 to 300 keys. Both locales have the same key set, and all remaining keys, values and their order match the previous revision.
+- The cleanup removed 152 lines across eight Java files and two language files. `git diff --check` passed.

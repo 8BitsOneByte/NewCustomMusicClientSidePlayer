@@ -58,7 +58,6 @@
   "command.custommusicclientsideplayer.playlist.not_found": "未找到播放列表: %s",
   "command.custommusicclientsideplayer.playlist.start_index_out_of_range": "起始序号 %s 超出范围，允许范围: 1-%s.",
   "command.newcustommusicclientsideplayer.playlist.shuffle_requires_loop": "您需要打开循环模式才能使用随机播放。",
-  "command.custommusicclientsideplayer.cplaylistgui.opened": "打开了cplaylist测试界面.",
 
   "screen.custommusicclientsideplayer.search": "搜索...",
   "screen.custommusicclientsideplayer.playlist_name": "播放列表名称",
@@ -135,10 +134,6 @@
   "screen.newcustommusicclientsideplayer.singletrack.pitch_invalid": "音高必须是一个数字！",
   "screen.newcustommusicclientsideplayer.singletrack.pitch_negative": "音高不能是负数！",
 
-  "screen.custommusicclientsideplayer.play_confirm.message": "您想在循环模式开启的情况下播放列表 %s 吗?",
-  "screen.custommusicclientsideplayer.play_confirm.loop": "循环",
-  "screen.custommusicclientsideplayer.play_confirm.dont_loop": "不循环",
-  "screen.custommusicclientsideplayer.play_confirm.cancel": "取消",
   "screen.custommusicclientsideplayer.play_confirm.singletrack.message": "您想在循环模式开启的情况下播放曲目 %s 吗?",
 
   "screen.custommusicclientsideplayer.playlist_editor.title": "管理播放列表",

@@ -12,7 +12,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import org.exmple.newcustommusicclientsideplayer.client.update.CUpdatePolicy;
 import org.exmple.newcustommusicclientsideplayer.client.update.CUpdateStatus;
 
 public final class CUpdateTooltipBuilder {

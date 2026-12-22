@@ -333,17 +333,6 @@ public final class CPlaySoundController {
         return 1;
     }
 //Legacy method
-    public static int playPlaylist(FabricClientCommandSource source, String name, List<Identifier> playlist, boolean loop) {
-        return playPlaylist(source, name, playlist, loop, 0);
-    }
-
-    public static int playPlaylist(FabricClientCommandSource source, String name, List<Identifier> playlist, boolean loop, int startTrackIndex) {
-        return playPlaylist(source, name, playlist, loop, false, startTrackIndex);
-    }
-
-    public static int playPlaylist(FabricClientCommandSource source, String name, List<Identifier> playlist, boolean loop, boolean shuffle, int startTrackIndex) {
-        return playPlaylist(source, name, playlist, loop, shuffle, startTrackIndex, CTrackSourceType.SOUND_EVENT);
-    }
 
     public static int playPlaylist(FabricClientCommandSource source, String name, List<Identifier> playlist, boolean loop, boolean shuffle, int startTrackIndex, CTrackSourceType type) {
         Minecraft client = source.getClient();
@@ -395,18 +384,6 @@ public final class CPlaySoundController {
         lastSessionMode = SessionMode.PLAYLIST;
 
         return 1;
-    }
-
-    public static int playPlaylistFromUi(Minecraft client, String name, List<Identifier> playlist, boolean loop) {
-        return playPlaylistFromUi(client, name, playlist, loop, 0);
-    }
-
-    public static int playPlaylistFromUi(Minecraft client, String name, List<Identifier> playlist, boolean loop, int startTrackIndex) {
-        return playPlaylistFromUi(client, name, playlist, loop, false, startTrackIndex);
-    }
-
-    public static int playPlaylistFromUi(Minecraft client, String name, List<Identifier> playlist, boolean loop, boolean shuffle, int startTrackIndex) {
-        return playPlaylistFromUi(client, name, playlist, loop, shuffle, startTrackIndex, CTrackSourceType.SOUND_EVENT);
     }
 
     public static int playPlaylistFromUi(Minecraft client, String name, List<Identifier> playlist, boolean loop, boolean shuffle, int startTrackIndex, CTrackSourceType type) {
@@ -465,10 +442,6 @@ public final class CPlaySoundController {
         lastSessionMode = SessionMode.PLAYLIST;
 
         return 1;
-    }
-
-    public static SessionMode getLastSessionMode() {
-        return lastSessionMode;
     }
 
     public static void tick(Minecraft client) {
