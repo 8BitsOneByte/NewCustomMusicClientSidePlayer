@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 
 public final class CSkipCommand {
     private CSkipCommand() {
@@ -24,12 +24,12 @@ public final class CSkipCommand {
     }
 
     private static int executeSkip(FabricClientCommandSource source, int offset) {
-        if (!CPlaySoundController.isPlaylistModeActive()) {
+        if (!CPlaybackController.isPlaylistModeActive()) {
             source.sendError(Component.translatable("command.custommusicclientsideplayer.skip.not_in_playlist_mode").withStyle(ChatFormatting.RED));
             return 0;
         }
 
-        CPlaySoundController.SkipResult result = CPlaySoundController.skipPlaylistBy(offset);
+        CPlaybackController.SkipResult result = CPlaybackController.skipPlaylistBy(offset);
         return switch (result) {
             case SUCCESS -> 1;
             case OUT_OF_BOUNDARY -> {

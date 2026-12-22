@@ -18,7 +18,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 
-public class CImportMessageScreen extends Screen {
+public class CMessageDialogScreen extends Screen {
     private static final int MESSAGE_MARGIN = 100;
     private static final int MESSAGE_PADDING = 12;
     private static final int LAYOUT_SPACING = 8;
@@ -31,9 +31,9 @@ public class CImportMessageScreen extends Screen {
     private final Component body;
     private final @Nullable Component listTitle;
     private List<Component> listItems;
-    private final Component primaryButton;
+    private final Component primaryButtonLabel;
     private final Runnable primaryAction;
-    private final @Nullable Component secondaryButton;
+    private final @Nullable Component secondaryButtonLabel;
     private final @Nullable Runnable secondaryAction;
     private final FrameLayout layout = new FrameLayout();
     private FittingMultiLineTextWidget messageWidget;
@@ -42,15 +42,15 @@ public class CImportMessageScreen extends Screen {
     private Button primaryButtonWidget;
     private List<FormattedCharSequence> wrappedMessageLines = List.of();
 
-    public CImportMessageScreen(
+    public CMessageDialogScreen(
         Screen parent,
         Component title,
         Component body,
         @Nullable Component listTitle,
         List<Component> listItems,
-        Component primaryButton,
+        Component primaryButtonLabel,
         Runnable primaryAction,
-        @Nullable Component secondaryButton,
+        @Nullable Component secondaryButtonLabel,
         @Nullable Runnable secondaryAction
     ) {
         super(Objects.requireNonNull(title, "title"));
@@ -58,9 +58,9 @@ public class CImportMessageScreen extends Screen {
         this.body = Objects.requireNonNull(body, "body");
         this.listTitle = listTitle;
         this.listItems = List.copyOf(Objects.requireNonNull(listItems, "listItems"));
-        this.primaryButton = Objects.requireNonNull(primaryButton, "primaryButton");
+        this.primaryButtonLabel = Objects.requireNonNull(primaryButtonLabel, "primaryButton");
         this.primaryAction = Objects.requireNonNull(primaryAction, "primaryAction");
-        this.secondaryButton = secondaryButton;
+        this.secondaryButtonLabel = secondaryButtonLabel;
         this.secondaryAction = secondaryAction;
     }
 
@@ -115,14 +115,14 @@ public class CImportMessageScreen extends Screen {
         }
 
         LinearLayout buttonRow = content.addChild(LinearLayout.horizontal().spacing(BUTTON_SPACING));
-        if (this.secondaryButton == null || this.secondaryAction == null) {
-            this.primaryButtonWidget = buttonRow.addChild(Button.builder(this.primaryButton, button -> this.primaryAction.run())
+        if (this.secondaryButtonLabel == null || this.secondaryAction == null) {
+            this.primaryButtonWidget = buttonRow.addChild(Button.builder(this.primaryButtonLabel, button -> this.primaryAction.run())
                 .build());
         } else {
-            this.primaryButtonWidget = buttonRow.addChild(Button.builder(this.primaryButton, button -> this.primaryAction.run())
+            this.primaryButtonWidget = buttonRow.addChild(Button.builder(this.primaryButtonLabel, button -> this.primaryAction.run())
                 .width(DOUBLE_BUTTON_WIDTH)
                 .build());
-            buttonRow.addChild(Button.builder(this.secondaryButton, button -> this.secondaryAction.run())
+            buttonRow.addChild(Button.builder(this.secondaryButtonLabel, button -> this.secondaryAction.run())
                 .width(DOUBLE_BUTTON_WIDTH)
                 .build());
         }

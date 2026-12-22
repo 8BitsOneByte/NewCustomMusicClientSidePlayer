@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 
 public final class CStopSoundCommand {
     private CStopSoundCommand() {
@@ -27,7 +27,7 @@ public final class CStopSoundCommand {
     }
 
     private static int executeStop(FabricClientCommandSource source) {
-        if (!CPlaySoundController.hasCurrentSession()) {
+        if (!CPlaybackController.hasCurrentSession()) {
             source.sendError(Component.translatable("command.custommusicclientsideplayer.cstopsound.not_found").withStyle(ChatFormatting.RED));
             return 0;
         }

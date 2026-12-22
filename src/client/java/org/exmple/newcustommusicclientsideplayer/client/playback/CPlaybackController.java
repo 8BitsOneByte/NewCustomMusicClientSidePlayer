@@ -1,7 +1,8 @@
 package org.exmple.newcustommusicclientsideplayer.client.playback;
 
+import java.util.ArrayList;
 import java.util.List;
-import org.exmple.newcustommusicclientsideplayer.client.gui.CTransferToast;
+import org.exmple.newcustommusicclientsideplayer.client.gui.CNotificationToast;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -27,7 +28,7 @@ import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameReposi
 import org.exmple.newcustommusicclientsideplayer.mixin.client.SoundEngineAccessor;
 import org.exmple.newcustommusicclientsideplayer.mixin.client.SoundManagerAccessor;
 
-public final class CPlaySoundController {
+public final class CPlaybackController {
     public static final float DEFAULT_PITCH = 1.0F;
     public static final float DISPLAY_PITCH_MIN = 0.5F;
     public static final float DISPLAY_PITCH_MAX = 2.0F;
@@ -58,12 +59,14 @@ public final class CPlaySoundController {
         ALREADY_MAX
     }
 
+    private record PlayableTrack(Identifier id, int originalTrackNumber) {
+    }
+
     private static final COwnedSoundRegistry OWNED_SOUNDS = new COwnedSoundRegistry();
-    private static List<Identifier> playlistQueue = List.of();
-    private static List<Integer> playlistDisplayIndices = List.of();
-    private static int playlistNextIndex;
-    private static int playlistCurrentIndex = -1;
-    private static int playlistTotalTracks;
+    private static List<PlayableTrack> playableQueue = List.of();
+    private static int nextPlayableQueueIndex;
+    private static int currentPlayableQueueIndex = -1;
+    private static int originalPlaylistTrackCount;
     private static boolean playlistLoop;
     private static boolean playlistShuffle;
     private static boolean playlistActive;
@@ -74,9 +77,9 @@ public final class CPlaySoundController {
     private static SessionMode lastSessionMode = SessionMode.NONE;
     private static int playbackVolumePercent = CModConfig.DEFAULT_PLAYBACK_VOLUME_PERCENT;
     private static boolean customPaused;
-    private static CTrackSourceType sessionSource = CTrackSourceType.SOUND_EVENT;
+    private static CTrackSourceType sessionTrackSource = CTrackSourceType.SOUND_EVENT;
 
-    private CPlaySoundController() {
+    private CPlaybackController() {
     }
 
     public static boolean shouldKeepMasterDuringPause() {
@@ -124,7 +127,7 @@ public final class CPlaySoundController {
     }
 
     public static boolean isPlaylistModeActive() {
-        return playlistActive && !playlistQueue.isEmpty();
+        return playlistActive && !playableQueue.isEmpty();
     }
 
     public static boolean isPlaylistLoopEnabled() {
@@ -162,11 +165,11 @@ public final class CPlaySoundController {
 
     public static void setPlaybackVolumePercent(int playbackVolumePercent) {
         int normalizedVolume = CModConfig.clampPlaybackVolumePercent(playbackVolumePercent);
-        if (CPlaySoundController.playbackVolumePercent == normalizedVolume) {
+        if (CPlaybackController.playbackVolumePercent == normalizedVolume) {
             return;
         }
 
-        CPlaySoundController.playbackVolumePercent = normalizedVolume;
+        CPlaybackController.playbackVolumePercent = normalizedVolume;
         CManagedSoundInstance managedSoundInstance = OWNED_SOUNDS.current();
         if (managedSoundInstance != null) {
             managedSoundInstance.setBaseVolume(normalizedVolume / 100.0F);
@@ -184,41 +187,31 @@ public final class CPlaySoundController {
         }
 
         Minecraft client = Minecraft.getInstance();
-        int total = playlistQueue.size();
-        int currentIndex = Math.floorMod(playlistNextIndex - 1, total);
+        int total = playableQueue.size();
+        int currentIndex = Math.floorMod(nextPlayableQueueIndex - 1, total);
         int rawTargetIndex = currentIndex + offset;
         if (!playlistLoop && (rawTargetIndex < 0 || rawTargetIndex >= total)) {
             return SkipResult.OUT_OF_BOUNDARY;
         }
 
         int targetIndex = Math.floorMod(rawTargetIndex, total);
-        Identifier soundId = playlistQueue.get(targetIndex);
-        if (!startSound(client, soundId, false, DEFAULT_PITCH)) {
-            return SkipResult.TARGET_NOT_PLAYABLE;
-        }
-
-        markPlaylistTrackStarted(targetIndex);
-        int displayIndex = playlistDisplayIndices.size() > targetIndex ? playlistDisplayIndices.get(targetIndex) : (targetIndex + 1);
-        if (announce) {
-            announceNowPlaying(client, soundId, displayIndex, playlistTotalTracks > 0 ? playlistTotalTracks : total);
-        }
-        return SkipResult.SUCCESS;
+        return playQueueTrack(client, targetIndex, announce) ? SkipResult.SUCCESS : SkipResult.TARGET_NOT_PLAYABLE;
     }
 
     public static SkipResult skipPlaylistRandom() {
-        if (!isPlaylistModeActive() || playlistQueue.isEmpty()) {
+        if (!isPlaylistModeActive()) {
             return SkipResult.NOT_IN_PLAYLIST_MODE;
         }
 
         Minecraft client = Minecraft.getInstance();
-        int total = playlistQueue.size();
+        int total = playableQueue.size();
         if (total == 1) {
-            return playPlaylistIndex(client, 0) ? SkipResult.SUCCESS : SkipResult.TARGET_NOT_PLAYABLE;
+            return playQueueTrack(client, 0, true) ? SkipResult.SUCCESS : SkipResult.TARGET_NOT_PLAYABLE;
         }
 
-        int currentIndex = playlistCurrentIndex;
+        int currentIndex = currentPlayableQueueIndex;
         if (currentIndex < 0 || currentIndex >= total) {
-            currentIndex = Math.floorMod(playlistNextIndex - 1, total);
+            currentIndex = Math.floorMod(nextPlayableQueueIndex - 1, total);
         }
 
         int firstCandidate = ThreadLocalRandom.current().nextInt(total);
@@ -228,7 +221,7 @@ public final class CPlaySoundController {
                 continue;
             }
 
-            if (playPlaylistIndex(client, targetIndex)) {
+            if (playQueueTrack(client, targetIndex, true)) {
                 return SkipResult.SUCCESS;
             }
         }
@@ -296,7 +289,7 @@ public final class CPlaySoundController {
 
         clearPlaylistSession();
         forceStopTrackedSound(client);
-        sessionSource = NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource();
+        sessionTrackSource = NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource();
         if (!startSound(client, soundId, loop, pitch)) {
             source.sendError(Component.translatable("message.custommusicclientsideplayer.unknown_sound_id", soundId.toString()));
             return 0;
@@ -318,7 +311,7 @@ public final class CPlaySoundController {
     public static int playFromUi(Minecraft client, Identifier soundId, boolean loop, float pitch, CTrackSourceType type) {
         clearPlaylistSession();
         forceStopTrackedSound(client);
-        sessionSource = type;
+        sessionTrackSource = type;
         if (!startSound(client, soundId, loop, pitch)) {
             if (client.player != null) {
                 client.player.sendSystemMessage(Component.translatable("message.custommusicclientsideplayer.unknown_sound_id", soundId.toString()));
@@ -345,42 +338,10 @@ public final class CPlaySoundController {
             return 0;
         }
 
-        List<Identifier> playablePlaylist = filterPlayableSounds(client, playlist, type);
-        if (playablePlaylist.isEmpty()) {
+        if (!startPlaylist(client, name, playlist, loop, shuffle, startTrackIndex, type)) {
             source.sendError(Component.translatable("message.custommusicclientsideplayer.no_playable_sound").withStyle(ChatFormatting.RED));
             return 0;
         }
-
-        List<Integer> displayIndices = buildPlayableDisplayIndices(client, playlist, type);
-        int startQueueIndex = findStartQueueIndex(displayIndices, startTrackIndex, loop);
-        if (startQueueIndex < 0) {
-            source.sendError(Component.translatable("message.custommusicclientsideplayer.no_playable_sound").withStyle(ChatFormatting.RED));
-            return 0;
-        }
-
-        forceStopTrackedSound(client);
-
-        sessionSource = type;
-        playlistQueue = playablePlaylist;
-        playlistDisplayIndices = displayIndices;
-        playlistNextIndex = startQueueIndex;
-        playlistCurrentIndex = -1;
-        playlistTotalTracks = playlist.size();
-        playlistLoop = loop;
-        playlistShuffle = loop && shuffle;
-        playlistActive = true;
-        playlistName = name;
-        skipNextNowPlayingHeader = true;
-
-        announcePlaylistStart(client, loop);
-
-        if (!playPlaylistIndex(client, startQueueIndex)) {
-            clearPlaylistSession();
-            source.sendError(Component.translatable("message.custommusicclientsideplayer.no_playable_sound").withStyle(ChatFormatting.RED));
-            return 0;
-        }
-
-        lastSessionMode = SessionMode.PLAYLIST;
 
         return 1;
     }
@@ -394,33 +355,50 @@ public final class CPlaySoundController {
             return 0;
         }
 
-        List<Identifier> playablePlaylist = filterPlayableSounds(client, playlist, type);
-        if (playablePlaylist.isEmpty()) {
+        if (!startPlaylist(client, name, playlist, loop, shuffle, startTrackIndex, type)) {
             if (client.player != null) {
                 client.player.sendSystemMessage(Component.translatable("message.custommusicclientsideplayer.no_playable_sound"));
             }
-
             return 0;
         }
 
-        List<Integer> displayIndices = buildPlayableDisplayIndices(client, playlist, type);
-        int startQueueIndex = findStartQueueIndex(displayIndices, startTrackIndex, loop);
-        if (startQueueIndex < 0) {
-            if (client.player != null) {
-                client.player.sendSystemMessage(Component.translatable("message.custommusicclientsideplayer.no_playable_sound"));
+        return 1;
+    }
+
+    private static boolean startPlaylist(Minecraft client, String name, List<Identifier> playlist, boolean loop,
+                                         boolean shuffle, int startTrackIndex, CTrackSourceType type) {
+        List<PlayableTrack> queue = new ArrayList<>();
+        int startPlayableQueueIndex = -1;
+        int requestedTrackNumber = startTrackIndex + 1;
+        int originalTrackNumber = 0;
+        for (Identifier id : playlist) {
+            originalTrackNumber++;
+            if (!isTrackPlayable(client, id, type)) {
+                continue;
             }
 
-            return 0;
+            if (startPlayableQueueIndex < 0 && originalTrackNumber >= requestedTrackNumber) {
+                startPlayableQueueIndex = queue.size();
+            }
+            queue.add(new PlayableTrack(id, originalTrackNumber));
+        }
+
+        if (queue.isEmpty()) {
+            return false;
+        }
+        if (startPlayableQueueIndex < 0) {
+            if (!loop) {
+                return false;
+            }
+            startPlayableQueueIndex = 0;
         }
 
         forceStopTrackedSound(client);
-
-        sessionSource = type;
-        playlistQueue = playablePlaylist;
-        playlistDisplayIndices = displayIndices;
-        playlistNextIndex = startQueueIndex;
-        playlistCurrentIndex = -1;
-        playlistTotalTracks = playlist.size();
+        sessionTrackSource = type;
+        playableQueue = List.copyOf(queue);
+        nextPlayableQueueIndex = startPlayableQueueIndex;
+        currentPlayableQueueIndex = -1;
+        originalPlaylistTrackCount = playlist.size();
         playlistLoop = loop;
         playlistShuffle = loop && shuffle;
         playlistActive = true;
@@ -428,19 +406,13 @@ public final class CPlaySoundController {
         skipNextNowPlayingHeader = true;
 
         announcePlaylistStart(client, loop);
-
-        if (!playPlaylistIndex(client, startQueueIndex)) {
+        if (!playQueueTrack(client, startPlayableQueueIndex, true)) {
             clearPlaylistSession();
-            if (client.player != null) {
-                client.player.sendSystemMessage(Component.translatable("message.custommusicclientsideplayer.no_playable_sound"));
-            }
-
-            return 0;
+            return false;
         }
 
         lastSessionMode = SessionMode.PLAYLIST;
-
-        return 1;
+        return true;
     }
 
     public static void tick(Minecraft client) {
@@ -460,7 +432,7 @@ public final class CPlaySoundController {
 
         boolean completed = previous != null && previous.finishedNaturally();
         if (playlistActive) {
-            boolean atEnd = !playlistLoop && playlistNextIndex >= playlistQueue.size();
+            boolean atEnd = !playlistLoop && nextPlayableQueueIndex >= playableQueue.size();
             playNextInPlaylist(client);
             completed = completed && atEnd;
         }
@@ -470,7 +442,7 @@ public final class CPlaySoundController {
     private static void announceNaturalStop(Minecraft client) {
         Component message = Component.translatable("command.custommusicclientsideplayer.cstopsound.stopped").withStyle(ChatFormatting.RED);
         if (client.level == null) {
-            CTransferToast.show(client, CTransferToast.Kind.PLAYBACK, message, Component.empty());
+            CNotificationToast.show(client, CNotificationToast.Kind.PLAYBACK, message, Component.empty());
         } else if (client.player != null) {
             switch (NewcustommusicclientsideplayerClient.getModConfig().nowPlayingFeedbackMode()) {
                 case CHAT -> {
@@ -488,7 +460,7 @@ public final class CPlaySoundController {
         Minecraft client = Minecraft.getInstance();
 
         if (!client.isSameThread()) {
-            client.execute(CPlaySoundController::stop);
+            client.execute(CPlaybackController::stop);
             return;
         }
 
@@ -528,11 +500,10 @@ public final class CPlaySoundController {
     }
 
     private static void clearPlaylistSession() {
-        playlistQueue = List.of();
-        playlistDisplayIndices = List.of();
-        playlistNextIndex = 0;
-        playlistCurrentIndex = -1;
-        playlistTotalTracks = 0;
+        playableQueue = List.of();
+        nextPlayableQueueIndex = 0;
+        currentPlayableQueueIndex = -1;
+        originalPlaylistTrackCount = 0;
         playlistLoop = false;
         playlistShuffle = false;
         playlistActive = false;
@@ -541,7 +512,7 @@ public final class CPlaySoundController {
     }
 
     private static boolean playNextInPlaylist(Minecraft client) {
-        if (!playlistActive || playlistQueue.isEmpty()) {
+        if (!isPlaylistModeActive()) {
             return false;
         }
 
@@ -553,21 +524,20 @@ public final class CPlaySoundController {
     }
 
     private static boolean playSequentialNextInPlaylist(Minecraft client) {
-        int total = playlistQueue.size();
+        int total = playableQueue.size();
         int remainingAttempts = total;
         while (remainingAttempts-- > 0) {
-            if (playlistNextIndex >= total) {
+            if (nextPlayableQueueIndex >= total) {
                 if (!playlistLoop) {
                     clearPlaylistSession();
                     return false;
                 }
 
-                playlistNextIndex = 0;
+                nextPlayableQueueIndex = 0;
             }
 
-            int currentIndex = playlistNextIndex;
-            playlistNextIndex++;
-            if (playPlaylistIndex(client, currentIndex)) {
+            int candidateIndex = nextPlayableQueueIndex++;
+            if (playQueueTrack(client, candidateIndex, true)) {
                 return true;
             }
         }
@@ -577,9 +547,9 @@ public final class CPlaySoundController {
     }
 
     private static boolean playRandomNextInPlaylist(Minecraft client) {
-        int total = playlistQueue.size();
+        int total = playableQueue.size();
         if (total == 1) {
-            if (playPlaylistIndex(client, 0)) {
+            if (playQueueTrack(client, 0, true)) {
                 return true;
             }
 
@@ -590,11 +560,11 @@ public final class CPlaySoundController {
         int firstCandidate = ThreadLocalRandom.current().nextInt(total);
         for (int attempts = 0; attempts < total; attempts++) {
             int candidateIndex = (firstCandidate + attempts) % total;
-            if (candidateIndex == playlistCurrentIndex) {
+            if (candidateIndex == currentPlayableQueueIndex) {
                 continue;
             }
 
-            if (playPlaylistIndex(client, candidateIndex)) {
+            if (playQueueTrack(client, candidateIndex, true)) {
                 return true;
             }
         }
@@ -603,26 +573,22 @@ public final class CPlaySoundController {
         return false;
     }
 
-    private static boolean playPlaylistIndex(Minecraft client, int queueIndex) {
-        if (queueIndex < 0 || queueIndex >= playlistQueue.size()) {
+    private static boolean playQueueTrack(Minecraft client, int playableQueueIndex, boolean announce) {
+        if (playableQueueIndex < 0 || playableQueueIndex >= playableQueue.size()) {
             return false;
         }
 
-        Identifier soundId = playlistQueue.get(queueIndex);
-        if (!startSound(client, soundId, false, DEFAULT_PITCH)) {
+        PlayableTrack track = playableQueue.get(playableQueueIndex);
+        if (!startSound(client, track.id(), false, DEFAULT_PITCH)) {
             return false;
         }
 
-        markPlaylistTrackStarted(queueIndex);
-        int total = playlistQueue.size();
-        int displayIndex = playlistDisplayIndices.size() > queueIndex ? playlistDisplayIndices.get(queueIndex) : (queueIndex + 1);
-        announceNowPlaying(client, soundId, displayIndex, playlistTotalTracks > 0 ? playlistTotalTracks : total);
+        currentPlayableQueueIndex = playableQueueIndex;
+        nextPlayableQueueIndex = playableQueueIndex + 1;
+        if (announce) {
+            announceNowPlaying(client, track.id(), track.originalTrackNumber(), originalPlaylistTrackCount);
+        }
         return true;
-    }
-
-    private static void markPlaylistTrackStarted(int queueIndex) {
-        playlistCurrentIndex = queueIndex;
-        playlistNextIndex = queueIndex + 1;
     }
 
     private static void announceNowPlaying(Minecraft client, Identifier soundId, int index, int total) {
@@ -742,12 +708,12 @@ public final class CPlaySoundController {
     }
 
     private static String getDisplayName(Identifier id) {
-        return CTrackNameRepository.getDisplayName(sessionSource, id);
+        return CTrackNameRepository.getDisplayName(sessionTrackSource, id);
     }
 
     private static boolean startSound(Minecraft client, Identifier soundId, boolean loop, float pitch) {
         SoundManager soundManager = client.getSoundManager();
-        if (!isTrackPlayable(client, soundId, sessionSource)) {
+        if (!isTrackPlayable(client, soundId, sessionTrackSource)) {
             return false;
         }
 
@@ -768,7 +734,7 @@ public final class CPlaySoundController {
             0.0,
             true
         );
-        managedSound.setTrackSource(sessionSource);
+        managedSound.setTrackSource(sessionTrackSource);
         OWNED_SOUNDS.activate(managedSound);
         // Publish the session before stopping vanilla music or submitting asynchronous audio loading.
         ((CVanillaMusicControl) client.getMusicManager())
@@ -825,32 +791,6 @@ public final class CPlaySoundController {
             controlled.newcustommusicclientsideplayer$resumeManagedPlayback();
         }
         return true;
-    }
-
-    private static List<Identifier> filterPlayableSounds(Minecraft client, List<Identifier> sounds, CTrackSourceType type) {
-        return sounds.stream().filter(id -> isTrackPlayable(client, id, type)).toList();
-    }
-
-    private static List<Integer> buildPlayableDisplayIndices(Minecraft client, List<Identifier> sounds, CTrackSourceType type) {
-        java.util.ArrayList<Integer> indices = new java.util.ArrayList<>();
-        for (int i = 0; i < sounds.size(); i++) {
-            if (isTrackPlayable(client, sounds.get(i), type)) {
-                indices.add(i + 1);
-            }
-        }
-
-        return indices;
-    }
-
-    private static int findStartQueueIndex(List<Integer> displayIndices, int startTrackIndex, boolean loop) {
-        int requestedDisplayIndex = startTrackIndex + 1;
-        for (int i = 0; i < displayIndices.size(); i++) {
-            if (displayIndices.get(i) >= requestedDisplayIndex) {
-                return i;
-            }
-        }
-
-        return loop ? 0 : -1;
     }
 
     public static boolean isTrackPlayable(Minecraft client, Identifier soundId) {

@@ -28,7 +28,7 @@ import net.minecraft.sounds.SoundEvents;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownGeometry.ExpansionDirection;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownScreenCoordinator;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownSelector;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameRepository;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
@@ -36,7 +36,7 @@ import org.exmple.newcustommusicclientsideplayer.client.bootstrap.Newcustommusic
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistData;
 
-public class CPlaylistTestScreen extends Screen {
+public class CPlaylistEditorScreen extends Screen {
     private static final int LIST_WIDTH = 200;
     private static final int NAMESPACE_SELECTOR_WIDTH = 120;
     private static final int NAMESPACE_SELECTOR_HEIGHT = 20;
@@ -69,11 +69,11 @@ public class CPlaylistTestScreen extends Screen {
     private final CDropdownScreenCoordinator dropdownCoordinator =
         new CDropdownScreenCoordinator();
     private Collection<Identifier> catalogResources;
-    private List<Identifier> allSounds = List.of();
+    private List<Identifier> allTracks = List.of();
     private List<String> namespaces = List.of("minecraft");
     private final List<Identifier> playlist = new ArrayList<>();
     private int namespaceIndex = 0;
-    private String availableFilter = "";
+    private String searchQuery = "";
     private Pattern searchPattern;
     private EditBox searchBox;
     private CDropdownSelector<String> namespaceSelector;
@@ -86,22 +86,22 @@ public class CPlaylistTestScreen extends Screen {
         void save(List<Identifier> playlist) throws Exception;
     }
 
-    public CPlaylistTestScreen(Screen parent) {
+    public CPlaylistEditorScreen(Screen parent) {
         this(parent, "playlist", List.of(), playlist -> {
         });
     }
 
-    public CPlaylistTestScreen(Screen parent, String playlistName, List<Identifier> initialPlaylist, SaveAction saveAction) {
+    public CPlaylistEditorScreen(Screen parent, String playlistName, List<Identifier> initialPlaylist, SaveAction saveAction) {
         this(parent, playlistName, initialPlaylist, saveAction, () -> {
         });
     }
 
-    public CPlaylistTestScreen(Screen parent, String playlistName, List<Identifier> initialPlaylist, SaveAction saveAction, Runnable onSavedSuccess) {
+    public CPlaylistEditorScreen(Screen parent, String playlistName, List<Identifier> initialPlaylist, SaveAction saveAction, Runnable onSavedSuccess) {
         this(parent, playlistName, initialPlaylist, saveAction, onSavedSuccess,
             NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
     }
 
-    public CPlaylistTestScreen(Screen parent, String playlistName, List<Identifier> initialPlaylist, SaveAction saveAction, Runnable onSavedSuccess, CTrackSourceType sourceType) {
+    public CPlaylistEditorScreen(Screen parent, String playlistName, List<Identifier> initialPlaylist, SaveAction saveAction, Runnable onSavedSuccess, CTrackSourceType sourceType) {
         super(Component.translatable("screen.custommusicclientsideplayer.playlist_editor.title"));
         this.sourceType = sourceType;
         this.parent = parent;
@@ -122,15 +122,19 @@ public class CPlaylistTestScreen extends Screen {
         header.addChild(new StringWidget(this.getTitle(), this.font));
         this.searchBox = header.addChild(new EditBox(this.font, 0, 0, LIST_WIDTH, 15, Component.empty()));
         this.searchBox.setHint(SEARCH_HINT);
-        this.searchBox.setValue(this.availableFilter);
+        this.searchBox.setValue(this.searchQuery);
         this.searchBox.setResponder(value -> {
-            this.availableFilter = value;
+            this.searchQuery = value;
             this.refreshVisibleLists();
         });
 
-        this.availableSoundList = this.layout.addToContents(new IdentifierSelectionList(this.minecraft, this, LIST_WIDTH, this.height - 66, AVAILABLE_TITLE, false));
+        this.availableSoundList = this.layout.addToContents(
+            new IdentifierSelectionList(this.minecraft, this, LIST_WIDTH, this.height - 66, AVAILABLE_TITLE, ListRole.AVAILABLE_TRACKS)
+        );
         this.playlistSoundList = this.layout.addToContents(
-            new IdentifierSelectionList(this.minecraft, this, LIST_WIDTH, this.height - 66, Component.translatable("screen.custommusicclientsideplayer.playlist_editor.playlist_header", this.playlistName), true)
+            new IdentifierSelectionList(this.minecraft, this, LIST_WIDTH, this.height - 66,
+                Component.translatable("screen.custommusicclientsideplayer.playlist_editor.playlist_header", this.playlistName),
+                ListRole.PLAYLIST_TRACKS)
         );
 
         LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(8));
@@ -348,11 +352,11 @@ public class CPlaylistTestScreen extends Screen {
 
         Collection<Identifier> all = CTrackSourcePresentation.resources(this.minecraft, this.sourceType);
         this.catalogResources = all;
-        this.allSounds = all.stream()
+        this.allTracks = all.stream()
             .sorted(CTrackSourcePresentation.order(this.sourceType))
             .toList();
         String previousNamespace = this.getCurrentNamespace();
-        List<String> availableNamespaces = this.allSounds.stream()
+        List<String> availableNamespaces = this.allTracks.stream()
             .map(Identifier::getNamespace)
             .distinct()
             .sorted()
@@ -383,8 +387,8 @@ public class CPlaylistTestScreen extends Screen {
 
         String namespace = this.getCurrentNamespace();
         this.availableSoundList.setTitle(Component.translatable("screen.custommusicclientsideplayer.playlist_editor.available_sounds_with_namespace", namespace));
-        this.searchPattern = CTrackSourcePresentation.searchPattern(this.availableFilter);
-        List<Identifier> available = this.allSounds.stream()
+        this.searchPattern = CTrackSourcePresentation.searchPattern(this.searchQuery);
+        List<Identifier> available = this.allTracks.stream()
             .filter(id -> !this.playlist.contains(id))
             .filter(id -> id.getNamespace().equals(namespace))
             .filter(id -> CTrackSourcePresentation.matches(this.searchPattern, id.getPath())
@@ -477,18 +481,23 @@ public class CPlaylistTestScreen extends Screen {
         return CTrackNameRepository.getDisplayName(this.sourceType, id);
     }
 
+    private enum ListRole {
+        AVAILABLE_TRACKS,
+        PLAYLIST_TRACKS
+    }
+
     private static final class IdentifierSelectionList extends ObjectSelectionList<IdentifierSelectionList.Entry> {
         private final Font font;
-        private final CPlaylistTestScreen screen;
+        private final CPlaylistEditorScreen screen;
         private Component title;
-        private final boolean playlistSide;
+        private final ListRole listRole;
 
-        private IdentifierSelectionList(Minecraft minecraft, CPlaylistTestScreen screen, int width, int height, Component title, boolean playlistSide) {
+        private IdentifierSelectionList(Minecraft minecraft, CPlaylistEditorScreen screen, int width, int height, Component title, ListRole listRole) {
             super(minecraft, width, height, 33, 36);
             this.font = minecraft.font;
             this.screen = screen;
             this.title = title;
-            this.playlistSide = playlistSide;
+            this.listRole = listRole;
             this.centerListVertically = false;
         }
 
@@ -623,8 +632,10 @@ public class CPlaylistTestScreen extends Screen {
                 int mouseX = guiGraphics.mouseX();
                 int mouseY = guiGraphics.mouseY();
                 String fileName = this.list.screen.getDisplayName(this.id);
-                boolean missingNamespace = this.list.playlistSide && this.list.screen.namespaces.stream().noneMatch(namespace -> namespace.equals(this.id.getNamespace()));
-                boolean unplayableTrack = this.list.playlistSide && !CPlaySoundController.isTrackPlayable(this.list.minecraft, this.id, this.list.screen.sourceType);
+                boolean missingNamespace = this.list.listRole == ListRole.PLAYLIST_TRACKS
+                    && this.list.screen.namespaces.stream().noneMatch(namespace -> namespace.equals(this.id.getNamespace()));
+                boolean unplayableTrack = this.list.listRole == ListRole.PLAYLIST_TRACKS
+                    && !CPlaybackController.isTrackPlayable(this.list.minecraft, this.id, this.list.screen.sourceType);
                 if (missingNamespace || unplayableTrack) {
                     guiGraphics.fill(this.getContentX() - 1, this.getContentY() - 1, this.getContentRight() + 1, this.getContentBottom() + 1, COLOR_INCOMPATIBLE_ROW);
                 }
@@ -635,7 +646,7 @@ public class CPlaylistTestScreen extends Screen {
                 int textX = this.getContentX() + 34;
                 boolean nameTooltip = CListNameRenderer.extract(guiGraphics, this.font,
                     CTrackSourcePresentation.highlight(fileName,
-                        this.list.playlistSide ? null : this.list.screen.searchPattern),
+                        this.list.listRole == ListRole.AVAILABLE_TRACKS ? this.list.screen.searchPattern : null),
                     CTrackSourcePresentation.nameColor(this.list.screen.sourceType, this.id),
                     textX, this.getContentY() + 1, this.getContentRight(), this.list,
                     this.list.scrollBarX(), mouseX, mouseY);
@@ -655,7 +666,7 @@ public class CPlaylistTestScreen extends Screen {
                     int localX = mouseX - this.getContentX();
                     int localY = mouseY - this.getContentY();
 
-                    if (!this.list.playlistSide) {
+                    if (this.list.listRole == ListRole.AVAILABLE_TRACKS) {
                         if (mouseOverIcon(localX, localY, 32)) {
                             guiGraphics.blitSprite(GuiPipeline.TEXTURED, SELECT_HIGHLIGHTED_SPRITE, this.getContentX(), this.getContentY(), 32, 32);
                         } else {
@@ -693,11 +704,11 @@ public class CPlaylistTestScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
-                int localX = (int)mouseButtonEvent.x() - this.getContentX();
-                int localY = (int)mouseButtonEvent.y() - this.getContentY();
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+                int localX = (int)event.x() - this.getContentX();
+                int localY = (int)event.y() - this.getContentY();
 
-                if (!this.list.playlistSide) {
+                if (this.list.listRole == ListRole.AVAILABLE_TRACKS) {
                     if (mouseOverIcon(localX, localY, 32)) {
                         this.list.screen.playUiClickSound();
                         this.list.screen.addToPlaylist(this.id);
@@ -723,7 +734,7 @@ public class CPlaylistTestScreen extends Screen {
                     }
                 }
 
-                return super.mouseClicked(mouseButtonEvent, bl);
+                return super.mouseClicked(event, doubleClick);
             }
         }
     }

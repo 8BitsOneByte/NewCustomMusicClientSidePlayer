@@ -12,7 +12,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameRepository;
 
 import java.util.ArrayList;
@@ -79,7 +79,7 @@ public final class CPlaySoundCommand {
     }
 
     private static int executePlay(FabricClientCommandSource source, String rawSoundToken, boolean loop) {
-        return executePlay(source, rawSoundToken, loop, CPlaySoundController.DEFAULT_PITCH);
+        return executePlay(source, rawSoundToken, loop, CPlaybackController.DEFAULT_PITCH);
     }
 
     private static int executePlay(FabricClientCommandSource source, String rawSoundToken, boolean loop, float pitch) {
@@ -90,9 +90,9 @@ public final class CPlaySoundCommand {
             return 0;
         }
 
-        int result = CPlaySoundController.play(source, soundId, loop, pitch);
+        int result = CPlaybackController.play(source, soundId, loop, pitch);
         if (result > 0) {
-            CPlaySoundController.announceSingleTrackStarted(source.getClient(), soundId, loop, pitch);
+            CPlaybackController.announceSingleTrackStarted(source.getClient(), soundId, loop, pitch);
         }
 
         return result;
@@ -105,7 +105,7 @@ public final class CPlaySoundCommand {
         }
 
         Identifier parsedId = Identifier.tryParse(token);
-        if (parsedId != null && CPlaySoundController.isTrackPlayable(Minecraft.getInstance(), parsedId, sourceType())) {
+        if (parsedId != null && CPlaybackController.isTrackPlayable(Minecraft.getInstance(), parsedId, sourceType())) {
             return parsedId;
         }
 

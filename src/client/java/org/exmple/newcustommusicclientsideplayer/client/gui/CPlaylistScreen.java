@@ -30,7 +30,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistImportException;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistImportPreview;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
@@ -39,7 +39,7 @@ import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistTransfe
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistData;
 
-public class CPlaylistConfigScreen extends Screen {
+public class CPlaylistScreen extends Screen {
     private static final Component TITLE = Component.translatable("screen.custommusicclientsideplayer.config_playlists.title");
     private static final Component SEARCH_HINT = Component.translatable("screen.custommusicclientsideplayer.search").withStyle(EditBox.SEARCH_HINT_STYLE);
     private static final Component IMPORT_PLAYLISTS_TOOLTIP = Component.translatable("screen.custommusicclientsideplayer.playlist_transfer.import_tooltip");
@@ -104,7 +104,7 @@ public class CPlaylistConfigScreen extends Screen {
     private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 8 + 9 + 8 + 20 + 4, 60);
     private PlaylistSelectionList playlistSelectionList;
     private EditBox searchBox;
-    private String filter = "";
+    private String searchQuery = "";
     private Pattern searchPattern;
 
     private Button importButton;
@@ -116,7 +116,7 @@ public class CPlaylistConfigScreen extends Screen {
 
     private List<CPlaylistRepository.PlaylistSummary> allSummaries = List.of();
 
-    public CPlaylistConfigScreen(Screen parent) {
+    public CPlaylistScreen(Screen parent) {
         super(TITLE);
         this.sourceType = NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource();
         this.parent = parent;
@@ -133,9 +133,9 @@ public class CPlaylistConfigScreen extends Screen {
             new EditBox(this.font, this.width / 2 - 100, 22, 200, 20, this.searchBox, Component.translatable("screen.custommusicclientsideplayer.search"))
         );
         this.searchBox.setHint(SEARCH_HINT);
-        this.searchBox.setValue(this.filter);
+        this.searchBox.setValue(this.searchQuery);
         this.searchBox.setResponder(value -> {
-            this.filter = value;
+            this.searchQuery = value;
             this.refreshVisibleEntries();
         });
         searchRow.addChild(SpacerElement.width(TRANSFER_BUTTON_OFFSET));
@@ -236,7 +236,7 @@ public class CPlaylistConfigScreen extends Screen {
             return;
         }
 
-        this.searchPattern = CTrackSourcePresentation.searchPattern(this.filter);
+        this.searchPattern = CTrackSourcePresentation.searchPattern(this.searchQuery);
         List<CPlaylistRepository.PlaylistSummary> visible = this.allSummaries
             .stream()
             .filter(summary -> CTrackSourcePresentation.matches(this.searchPattern, summary.name()))
@@ -428,7 +428,7 @@ public class CPlaylistConfigScreen extends Screen {
 
     private void openImportMessageScreen(Component title, Component body) {
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(new CImportMessageScreen(
+            this.minecraft.gui.setScreen(new CMessageDialogScreen(
                 this,
                 title,
                 body,
@@ -444,7 +444,7 @@ public class CPlaylistConfigScreen extends Screen {
 
     private void openImportWarningScreen(CPlaylistImportPreview preview) {
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(new CImportMessageScreen(
+            this.minecraft.gui.setScreen(new CMessageDialogScreen(
                 this,
                 IMPORT_WARNING_TITLE,
                 IMPORT_WARNING_BODY,
@@ -470,9 +470,9 @@ public class CPlaylistConfigScreen extends Screen {
 
     private void showImportSuccess(int importedCount) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.SUCCESS,
+                CNotificationToast.Kind.SUCCESS,
                 IMPORT_SUCCESS_TOAST_TITLE,
                 Component.translatable(IMPORT_SUCCESS_TOAST_DESCRIPTION_KEY, importedCount)
             );
@@ -481,9 +481,9 @@ public class CPlaylistConfigScreen extends Screen {
 
     private void showExportSuccess(Path path) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.SUCCESS,
+                CNotificationToast.Kind.SUCCESS,
                 EXPORT_SUCCESS_TOAST_TITLE,
                 Component.translatable(EXPORT_SUCCESS_TOAST_DESCRIPTION_KEY, displayPath(path))
             );
@@ -492,9 +492,9 @@ public class CPlaylistConfigScreen extends Screen {
 
     private void showExportError(Path path) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.FAILURE,
+                CNotificationToast.Kind.FAILURE,
                 EXPORT_FAILED_TOAST_TITLE,
                 Component.translatable(EXPORT_FAILED_TOAST_DESCRIPTION_KEY, displayPath(path))
             );
@@ -504,9 +504,9 @@ public class CPlaylistConfigScreen extends Screen {
 
     private void showExportDialogError() {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.FAILURE,
+                CNotificationToast.Kind.FAILURE,
                 EXPORT_FAILED_TOAST_TITLE,
                 Component.translatable(EXPORT_DIALOG_FAILED_TOAST_DESCRIPTION_KEY)
             );
@@ -537,7 +537,7 @@ public class CPlaylistConfigScreen extends Screen {
         }
 
         this.minecraft.gui.setScreen(
-            new CPlaylistPlayInstanceScreen(
+            new CPlaylistPlayInstanceSetupScreen(
                 this,
                 playlistName,
                 playlist,
@@ -548,7 +548,7 @@ public class CPlaylistConfigScreen extends Screen {
     }
 
     private int playSelectedPlaylist(String playlistName, List<Identifier> playlist, boolean loop, boolean shuffle, int startTrackIndex) {
-        return CPlaySoundController.playPlaylistFromUi(this.minecraft, playlistName, playlist, loop, shuffle, startTrackIndex - 1, this.sourceType);
+        return CPlaybackController.playPlaylistFromUi(this.minecraft, playlistName, playlist, loop, shuffle, startTrackIndex - 1, this.sourceType);
     }
 
     private void onEditSelected() {
@@ -570,7 +570,7 @@ public class CPlaylistConfigScreen extends Screen {
         }
 
         this.minecraft.gui.setScreen(
-            new CPlaylistTestScreen(
+            new CPlaylistEditorScreen(
                 this,
                 playlistName,
                 initialPlaylist,
@@ -607,7 +607,7 @@ public class CPlaylistConfigScreen extends Screen {
         ) {
             @Override
             public void onClose() {
-                CPlaylistConfigScreen.this.minecraft.gui.setScreen(CPlaylistConfigScreen.this);
+                CPlaylistScreen.this.minecraft.gui.setScreen(CPlaylistScreen.this);
             }
         };
         this.minecraft.gui.setScreen(confirmScreen);
@@ -667,7 +667,7 @@ public class CPlaylistConfigScreen extends Screen {
         ) {
             @Override
             public void onClose() {
-                CPlaylistConfigScreen.this.minecraft.gui.setScreen(CPlaylistConfigScreen.this);
+                CPlaylistScreen.this.minecraft.gui.setScreen(CPlaylistScreen.this);
             }
         };
         this.minecraft.gui.setScreen(confirmScreen);
@@ -699,7 +699,7 @@ public class CPlaylistConfigScreen extends Screen {
             return;
         }
 
-        this.minecraft.gui.setScreen(new CPlaylistTracksViewScreen(this, playlistName, tracks, this.sourceType));
+        this.minecraft.gui.setScreen(new CPlaylistTrackBrowserScreen(this, playlistName, tracks, this.sourceType));
     }
 
     private boolean canMovePlaylistUp(String playlistName) {
@@ -751,9 +751,9 @@ public class CPlaylistConfigScreen extends Screen {
     }
 
     private static final class PlaylistSelectionList extends ObjectSelectionList<PlaylistSelectionList.Entry> {
-        private final CPlaylistConfigScreen screen;
+        private final CPlaylistScreen screen;
 
-        private PlaylistSelectionList(Minecraft minecraft, CPlaylistConfigScreen screen, int width, int height) {
+        private PlaylistSelectionList(Minecraft minecraft, CPlaylistScreen screen, int width, int height) {
             super(minecraft, width, height, 0, 36);
             this.screen = screen;
             this.centerListVertically = false;
@@ -804,9 +804,9 @@ public class CPlaylistConfigScreen extends Screen {
         }
 
         private static final class EmptyEntry extends Entry {
-            private final CPlaylistConfigScreen screen;
+            private final CPlaylistScreen screen;
 
-            private EmptyEntry(CPlaylistConfigScreen screen) {
+            private EmptyEntry(CPlaylistScreen screen) {
                 this.screen = screen;
             }
 
@@ -822,10 +822,10 @@ public class CPlaylistConfigScreen extends Screen {
         }
 
         private static final class PlaylistEntry extends Entry {
-            private final CPlaylistConfigScreen screen;
+            private final CPlaylistScreen screen;
             private final CPlaylistRepository.PlaylistSummary summary;
 
-            private PlaylistEntry(CPlaylistConfigScreen screen, CPlaylistRepository.PlaylistSummary summary) {
+            private PlaylistEntry(CPlaylistScreen screen, CPlaylistRepository.PlaylistSummary summary) {
                 this.screen = screen;
                 this.summary = summary;
             }
@@ -883,9 +883,9 @@ public class CPlaylistConfigScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
-                int localX = (int)mouseButtonEvent.x() - this.getContentX();
-                int localY = (int)mouseButtonEvent.y() - this.getContentY();
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+                int localX = (int)event.x() - this.getContentX();
+                int localY = (int)event.y() - this.getContentY();
 
                 if (this.screen.canMovePlaylistUp(this.summary.name()) && mouseOverMoveUpIcon(localX, localY)) {
                     this.screen.playUiClickSound();
@@ -905,7 +905,7 @@ public class CPlaylistConfigScreen extends Screen {
                     return true;
                 }
 
-                return super.mouseClicked(mouseButtonEvent, bl);
+                return super.mouseClicked(event, doubleClick);
             }
 
             private static boolean mouseOverViewIcon(int x, int y) {

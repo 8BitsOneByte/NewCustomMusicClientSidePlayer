@@ -29,21 +29,21 @@ public final class CCreatePlaylistScreen extends Screen {
     private static final Component NAME_HINT = Component.translatable("screen.custommusicclientsideplayer.playlist_name_hint");
 
     private final CTrackSourceType sourceType;
-    private final Screen lastScreen;
+    private final Screen parent;
     private final Runnable onCreated;
     private final Set<String> existingNames = new HashSet<>();
 
     private EditBox nameEdit;
     private Button createButton;
 
-    public CCreatePlaylistScreen(Screen lastScreen, Runnable onCreated) {
-        this(lastScreen, onCreated, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
+    public CCreatePlaylistScreen(Screen parent, Runnable onCreated) {
+        this(parent, onCreated, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
     }
 
-    public CCreatePlaylistScreen(Screen lastScreen, Runnable onCreated, CTrackSourceType sourceType) {
+    public CCreatePlaylistScreen(Screen parent, Runnable onCreated, CTrackSourceType sourceType) {
         super(TITLE);
         this.sourceType = sourceType;
-        this.lastScreen = lastScreen;
+        this.parent = parent;
         this.onCreated = onCreated;
     }
 
@@ -74,7 +74,7 @@ public final class CCreatePlaylistScreen extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.gui.setScreen(this.parent);
     }
 
     @Override
@@ -142,6 +142,6 @@ public final class CCreatePlaylistScreen extends Screen {
         }
 
         this.onCreated.run();
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.gui.setScreen(this.parent);
     }
 }

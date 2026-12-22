@@ -32,7 +32,7 @@ public final class CRenameTrackScreen extends Screen {
     private static final Component TOO_LONG_NAME_ERROR = Component.translatable("screen.custommusicclientsideplayer.error.track_name_too_long");
 
     private final CTrackSourceType sourceType;
-    private final Screen lastScreen;
+    private final Screen parent;
     private final Identifier selectedTrack;
     private final Runnable onRenamed;
     private final Set<String> existingNamesLower = new HashSet<>();
@@ -43,14 +43,14 @@ public final class CRenameTrackScreen extends Screen {
     @Nullable
     private Button renameButton;
 
-    public CRenameTrackScreen(Screen lastScreen, Identifier selectedTrack, List<Identifier> sameNamespaceTracks, Runnable onRenamed) {
-        this(lastScreen, selectedTrack, sameNamespaceTracks, onRenamed, CTrackSourceType.SOUND_EVENT);
+    public CRenameTrackScreen(Screen parent, Identifier selectedTrack, List<Identifier> sameNamespaceTracks, Runnable onRenamed) {
+        this(parent, selectedTrack, sameNamespaceTracks, onRenamed, CTrackSourceType.SOUND_EVENT);
     }
 
-    public CRenameTrackScreen(Screen lastScreen, Identifier selectedTrack, List<Identifier> sameNamespaceTracks, Runnable onRenamed, CTrackSourceType sourceType) {
+    public CRenameTrackScreen(Screen parent, Identifier selectedTrack, List<Identifier> sameNamespaceTracks, Runnable onRenamed, CTrackSourceType sourceType) {
         super(TITLE);
         this.sourceType = sourceType;
-        this.lastScreen = lastScreen;
+        this.parent = parent;
         this.selectedTrack = selectedTrack;
         this.onRenamed = onRenamed;
 
@@ -89,7 +89,7 @@ public final class CRenameTrackScreen extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.gui.setScreen(this.parent);
     }
 
     @Override
@@ -141,7 +141,7 @@ public final class CRenameTrackScreen extends Screen {
             }
         }
 
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.gui.setScreen(this.parent);
     }
 }
 

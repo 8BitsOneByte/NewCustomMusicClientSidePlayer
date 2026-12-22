@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.sounds.SoundManager;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.playback.access.CLevelChangeSoundEngine;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,7 +29,7 @@ public abstract class MinecraftLevelChangeSoundMixin {
         Minecraft client = (Minecraft) (Object) this;
         // Connecting to a destination also calls disconnect with an already empty world.
         if (client.level != null || screen instanceof DisconnectedScreen) {
-            CPlaySoundController.onWorldDisconnect(client, transferring);
+            CPlaybackController.onWorldDisconnect(client, transferring);
         }
     }
 
@@ -42,13 +42,13 @@ public abstract class MinecraftLevelChangeSoundMixin {
             Minecraft client, Screen target, Screen requestedScreen, boolean transferring, boolean stopSounds
     ) {
         if (transferring) {
-            CPlaySoundController.beginServerTransferTeardown();
+            CPlaybackController.beginServerTransferTeardown();
         }
         try {
             client.setScreenAndShow(target);
         } finally {
             if (transferring) {
-                CPlaySoundController.endServerTransferTeardown();
+                CPlaybackController.endServerTransferTeardown();
             }
         }
     }
@@ -75,7 +75,7 @@ public abstract class MinecraftLevelChangeSoundMixin {
     private static void newcustommusicclientsideplayer$cleanWorldSounds(SoundManager soundManager) {
         if (((CLevelChangeSoundEngine) ((SoundManagerAccessor) soundManager)
                 .newcustommusicclientsideplayer$getSoundEngine())
-                .newcustommusicclientsideplayer$stopAllExcept(CPlaySoundController.currentSoundForLevelChange())) {
+                .newcustommusicclientsideplayer$stopAllExcept(CPlaybackController.currentSoundForLevelChange())) {
             return;
         }
         soundManager.stop();

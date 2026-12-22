@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,8 +22,8 @@ public abstract class GuiDisconnectPolicyMixin {
     private void newcustommusicclientsideplayer$finishFailedConnection(Screen screen, CallbackInfo callbackInfo) {
         // Login and address-resolution failures can show this screen without world teardown.
         if (screen instanceof DisconnectedScreen && minecraft.level == null
-                && !CPlaySoundController.isServerTransferTeardown()) {
-            CPlaySoundController.onWorldDisconnect(minecraft, false);
+                && !CPlaybackController.isServerTransferTeardown()) {
+            CPlaybackController.onWorldDisconnect(minecraft, false);
         }
     }
 }

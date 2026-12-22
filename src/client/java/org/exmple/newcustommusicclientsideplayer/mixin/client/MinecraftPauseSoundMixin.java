@@ -3,7 +3,7 @@ package org.exmple.newcustommusicclientsideplayer.mixin.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.SoundSource;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -18,7 +18,7 @@ public abstract class MinecraftPauseSoundMixin {
             )
     )
     private void custommusicclientsideplayer$pauseAllExceptWithMaster(SoundManager soundManager, SoundSource... soundSources) {
-        if (CPlaySoundController.shouldKeepMasterDuringPause()) {
+        if (CPlaybackController.shouldKeepMasterDuringPause()) {
             soundManager.pauseAllExcept(SoundSource.MUSIC, SoundSource.UI, SoundSource.MASTER);
             return;
         }

@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistData;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
-import org.exmple.newcustommusicclientsideplayer.client.gui.CPlaylistTestScreen;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
+import org.exmple.newcustommusicclientsideplayer.client.gui.CPlaylistEditorScreen;
 
 
 public final class CPlaylistCommand {
@@ -258,13 +258,13 @@ public final class CPlaylistCommand {
             return 0;
         }
 
-        return CPlaySoundController.playPlaylist(source, normalizedName, playlist, loop, shuffle, startIndex - 1, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
+        return CPlaybackController.playPlaylist(source, normalizedName, playlist, loop, shuffle, startIndex - 1, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
     }
 
     private static int findRandomPlayableStartIndex(Minecraft client, List<Identifier> playlist) {
         java.util.ArrayList<Integer> playableIndices = new java.util.ArrayList<>();
         for (int i = 0; i < playlist.size(); i++) {
-            if (CPlaySoundController.isTrackPlayable(client, playlist.get(i), NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource())) {
+            if (CPlaybackController.isTrackPlayable(client, playlist.get(i), NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource())) {
                 playableIndices.add(i + 1);
             }
         }
@@ -300,7 +300,7 @@ public final class CPlaylistCommand {
         Minecraft client = source.getClient();
         client.execute(
                 () -> client.gui.setScreen(
-                        new CPlaylistTestScreen(
+                        new CPlaylistEditorScreen(
                                 client.gui.screen(),
                                 normalizedName,
                                 initialPlaylist,

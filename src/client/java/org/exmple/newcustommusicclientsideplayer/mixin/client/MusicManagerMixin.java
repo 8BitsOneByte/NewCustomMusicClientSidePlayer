@@ -6,7 +6,7 @@ import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.MusicManager;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.sounds.Music;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.playback.access.CCancellableChannelHandle;
 import org.exmple.newcustommusicclientsideplayer.client.playback.access.CVanillaMusicControl;
 import org.spongepowered.asm.mixin.Final;
@@ -30,7 +30,7 @@ public abstract class MusicManagerMixin implements CVanillaMusicControl {
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void newcustommusicclientsideplayer$suppressScheduledMusic(CallbackInfo callbackInfo) {
-        if (CPlaySoundController.shouldSuppressVanillaMusic()) {
+        if (CPlaybackController.shouldSuppressVanillaMusic()) {
             newcustommusicclientsideplayer$stopForManagedPlayback();
             callbackInfo.cancel();
         }
@@ -40,7 +40,7 @@ public abstract class MusicManagerMixin implements CVanillaMusicControl {
     private void newcustommusicclientsideplayer$suppressDirectMusicStart(
             Music music, CallbackInfo callbackInfo
     ) {
-        if (CPlaySoundController.shouldSuppressVanillaMusic()) {
+        if (CPlaybackController.shouldSuppressVanillaMusic()) {
             newcustommusicclientsideplayer$stopForManagedPlayback();
             callbackInfo.cancel();
         }

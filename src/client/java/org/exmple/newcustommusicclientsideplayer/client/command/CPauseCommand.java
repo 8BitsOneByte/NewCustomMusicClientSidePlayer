@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 
 public final class CPauseCommand {
     private CPauseCommand() {
@@ -19,7 +19,7 @@ public final class CPauseCommand {
     }
 
     private static int executePause(FabricClientCommandSource source) {
-        CPlaySoundController.PauseResult result = CPlaySoundController.togglePause();
+        CPlaybackController.PauseResult result = CPlaybackController.togglePause();
         return switch (result) {
             case PAUSED -> {
                 source.sendFeedback(Component.translatable("message.newcustommusicclientsideplayer.pause.paused").withStyle(ChatFormatting.RED));

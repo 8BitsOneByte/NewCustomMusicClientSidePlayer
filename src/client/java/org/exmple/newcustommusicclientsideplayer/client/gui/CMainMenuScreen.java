@@ -17,7 +17,7 @@ import org.exmple.newcustommusicclientsideplayer.client.gui.update.CUpdateToolti
 import org.exmple.newcustommusicclientsideplayer.client.update.CUpdateChecker;
 import org.exmple.newcustommusicclientsideplayer.client.update.CUpdateStatus;
 
-public final class CMainConfigScreen extends Screen {
+public final class CMainMenuScreen extends Screen {
     private static final int SPACING = 8;
     private static final int BUTTON_WIDTH = 210;
     private static final int MODE_BUTTON_WIDTH = 150;
@@ -51,7 +51,7 @@ public final class CMainConfigScreen extends Screen {
     private Button modrinthButton;
     private CUpdateStatus updateStatus;
 
-    public CMainConfigScreen(Screen parent) {
+    public CMainMenuScreen(Screen parent) {
         super(TITLE);
         this.parent = parent;
     }
@@ -115,13 +115,13 @@ public final class CMainConfigScreen extends Screen {
 
     private void onSingleTrackMode() {
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(new CSingleTrackSelectScreen(this));
+            this.minecraft.gui.setScreen(new CSingleTrackScreen(this));
         }
     }
 
     private void onPlaylistMode() {
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(new CPlaylistConfigScreen(this));
+            this.minecraft.gui.setScreen(new CPlaylistScreen(this));
         }
     }
 

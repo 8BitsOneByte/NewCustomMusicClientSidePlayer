@@ -13,15 +13,15 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.jspecify.annotations.Nullable;
 
-public final class CSingleTrackPlayConfirmScreen extends Screen {
+public final class CSingleTrackPlayInstanceSetupScreen extends Screen {
     private static final int ACTION_BUTTON_WIDTH = 200;
     private static final int SMALL_BUTTON_GAP = 4;
     private static final Component PITCH_HINT = Component.translatable("screen.newcustommusicclientsideplayer.singletrack.pitch_hint").withStyle(EditBox.SEARCH_HINT_STYLE);
 
-    private final Screen lastScreen;
+    private final Screen parent;
     private final PlayAction onStart;
 
     private LinearLayout layout = LinearLayout.vertical().spacing(8);
@@ -38,13 +38,13 @@ public final class CSingleTrackPlayConfirmScreen extends Screen {
         void start(boolean loop, float pitch);
     }
 
-    public CSingleTrackPlayConfirmScreen(Screen lastScreen, Identifier soundId, Consumer<Boolean> onConfirm) {
-        this(lastScreen, soundId, (loop, pitch) -> onConfirm.accept(loop));
+    public CSingleTrackPlayInstanceSetupScreen(Screen parent, Identifier soundId, Consumer<Boolean> onConfirm) {
+        this(parent, soundId, (loop, pitch) -> onConfirm.accept(loop));
     }
 
-    public CSingleTrackPlayConfirmScreen(Screen lastScreen, Identifier soundId, PlayAction onStart) {
+    public CSingleTrackPlayInstanceSetupScreen(Screen parent, Identifier soundId, PlayAction onStart) {
         super(Component.translatable("screen.custommusicclientsideplayer.play_instance.title"));
-        this.lastScreen = lastScreen;
+        this.parent = parent;
         this.onStart = onStart;
     }
 
@@ -108,7 +108,7 @@ public final class CSingleTrackPlayConfirmScreen extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.gui.setScreen(this.lastScreen);
+        this.minecraft.gui.setScreen(this.parent);
     }
 
     private void setLoopEnabled(boolean loopEnabled) {
@@ -159,13 +159,13 @@ public final class CSingleTrackPlayConfirmScreen extends Screen {
     private float getResolvedPitch() {
         String rawValue = this.pitchBox == null ? "" : this.pitchBox.getValue().trim();
         if (rawValue.isEmpty()) {
-            return CPlaySoundController.DEFAULT_PITCH;
+            return CPlaybackController.DEFAULT_PITCH;
         }
 
         try {
             return Float.parseFloat(rawValue);
         } catch (NumberFormatException ignored) {
-            return CPlaySoundController.DEFAULT_PITCH;
+            return CPlaybackController.DEFAULT_PITCH;
         }
     }
 

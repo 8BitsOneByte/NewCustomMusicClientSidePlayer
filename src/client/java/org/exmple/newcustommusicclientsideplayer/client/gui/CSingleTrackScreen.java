@@ -37,13 +37,13 @@ import org.exmple.newcustommusicclientsideplayer.client.bootstrap.Newcustommusic
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownGeometry.ExpansionDirection;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownScreenCoordinator;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownSelector;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameImportException;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameImportPreview;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameRepository;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameTransferService;
 
-public final class CSingleTrackSelectScreen extends Screen {
+public final class CSingleTrackScreen extends Screen {
     private static final int LIST_WIDTH = 200;
     private static final int LIST_ROW_HEIGHT = 36;
     private static final int HEADER_ITEM_SPACING = 4;
@@ -109,7 +109,7 @@ public final class CSingleTrackSelectScreen extends Screen {
         new HeaderAndFooterLayout(this, 0, FOOTER_HEIGHT);
     private final CDropdownScreenCoordinator dropdownCoordinator =
         new CDropdownScreenCoordinator();
-    private final List<Identifier> allSounds = new ArrayList<>();
+    private final List<Identifier> allTracks = new ArrayList<>();
     private List<String> namespaces = List.of("minecraft");
     private int namespaceIndex;
 
@@ -121,10 +121,10 @@ public final class CSingleTrackSelectScreen extends Screen {
     private Button playSelectedTrackButton;
     private Button renameTrackButton;
     private Button restoreTrackNameButton;
-    private String filter = "";
+    private String searchQuery = "";
     private Pattern searchPattern;
 
-    public CSingleTrackSelectScreen(Screen parent) {
+    public CSingleTrackScreen(Screen parent) {
         super(TITLE);
         this.parent = parent;
         this.sourceType = NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource();
@@ -181,9 +181,9 @@ public final class CSingleTrackSelectScreen extends Screen {
             )
         );
         this.searchBox.setHint(SEARCH_HINT);
-        this.searchBox.setValue(this.filter);
+        this.searchBox.setValue(this.searchQuery);
         this.searchBox.setResponder(value -> {
-            this.filter = value;
+            this.searchQuery = value;
             this.refreshVisibleEntries();
         });
         searchRow.addChild(SpacerElement.width(TRANSFER_BUTTON_OFFSET));
@@ -200,7 +200,7 @@ public final class CSingleTrackSelectScreen extends Screen {
                 .build()
         );
 
-        this.soundSelectionList = this.layout.addToContents(new SoundSelectionList(this.minecraft, this, this.width, this.layout.getContentHeight()));
+        this.soundSelectionList = this.layout.addToContents(new SoundSelectionList(this.minecraft, this.width, this.layout.getContentHeight()));
 
         GridLayout footer = this.layout.addToFooter(
             new GridLayout().columnSpacing(FOOTER_COLUMN_SPACING).rowSpacing(FOOTER_ROW_SPACING)
@@ -356,11 +356,11 @@ public final class CSingleTrackSelectScreen extends Screen {
         this.catalogResources = CAudioCatalog.getInstance().resources();
         Collection<Identifier> available = this.sourceType == CTrackSourceType.OGG_RESOURCE
             ? this.catalogResources : this.minecraft.getSoundManager().getAvailableSounds();
-        this.allSounds.clear();
-        this.allSounds.addAll(available.stream().sorted(this.sourceType == CTrackSourceType.OGG_RESOURCE
+        this.allTracks.clear();
+        this.allTracks.addAll(available.stream().sorted(this.sourceType == CTrackSourceType.OGG_RESOURCE
             ? COggTrackNames::compare : Comparator.comparing(Identifier::toString)).toList());
         String previousNamespace = this.getCurrentNamespace();
-        List<String> availableNamespaces = this.allSounds.stream()
+        List<String> availableNamespaces = this.allTracks.stream()
             .map(Identifier::getNamespace)
             .distinct()
             .sorted()
@@ -392,10 +392,10 @@ public final class CSingleTrackSelectScreen extends Screen {
             return;
         }
 
-        this.searchPattern = this.filter.isBlank() ? null
-            : Pattern.compile("(?=(" + Pattern.quote(this.filter) + "))", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        this.searchPattern = this.searchQuery.isBlank() ? null
+            : Pattern.compile("(?=(" + Pattern.quote(this.searchQuery) + "))", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         String namespace = this.getCurrentNamespace();
-        List<Identifier> visible = this.allSounds.stream()
+        List<Identifier> visible = this.allTracks.stream()
             .filter(id -> id.getNamespace().equals(namespace))
             .filter(id -> this.searchPattern == null
                 || this.searchPattern.matcher(id.getPath()).find()
@@ -592,7 +592,7 @@ public final class CSingleTrackSelectScreen extends Screen {
         if (this.minecraft == null) {
             return;
         }
-        this.minecraft.gui.setScreen(new CImportMessageScreen(
+        this.minecraft.gui.setScreen(new CMessageDialogScreen(
             this,
             title,
             body,
@@ -615,7 +615,7 @@ public final class CSingleTrackSelectScreen extends Screen {
         if (this.minecraft == null) {
             return;
         }
-        this.minecraft.gui.setScreen(new CImportMessageScreen(
+        this.minecraft.gui.setScreen(new CMessageDialogScreen(
             this,
             IMPORT_WARNING_TITLE,
             IMPORT_WARNING_BODY,
@@ -640,9 +640,9 @@ public final class CSingleTrackSelectScreen extends Screen {
 
     private void showImportSuccess(int importedCount) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.SUCCESS,
+                CNotificationToast.Kind.SUCCESS,
                 IMPORT_SUCCESS_TOAST_TITLE,
                 Component.translatable(IMPORT_SUCCESS_TOAST_DESCRIPTION_KEY, importedCount)
             );
@@ -651,9 +651,9 @@ public final class CSingleTrackSelectScreen extends Screen {
 
     private void showExportSuccess(Path path) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.SUCCESS,
+                CNotificationToast.Kind.SUCCESS,
                 EXPORT_SUCCESS_TOAST_TITLE,
                 Component.translatable(EXPORT_SUCCESS_TOAST_DESCRIPTION_KEY, displayPath(path))
             );
@@ -662,9 +662,9 @@ public final class CSingleTrackSelectScreen extends Screen {
 
     private void showExportError(Path path) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.FAILURE,
+                CNotificationToast.Kind.FAILURE,
                 EXPORT_FAILED_TOAST_TITLE,
                 Component.translatable(EXPORT_FAILED_TOAST_DESCRIPTION_KEY, displayPath(path))
             );
@@ -674,9 +674,9 @@ public final class CSingleTrackSelectScreen extends Screen {
 
     private void showExportDialogError() {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.FAILURE,
+                CNotificationToast.Kind.FAILURE,
                 EXPORT_FAILED_TOAST_TITLE,
                 Component.translatable(EXPORT_DIALOG_FAILED_TOAST_DESCRIPTION_KEY)
             );
@@ -720,9 +720,9 @@ public final class CSingleTrackSelectScreen extends Screen {
         }
 
         this.minecraft.gui.setScreen(
-            new CSingleTrackPlayConfirmScreen(this, selected, (loop, pitch) -> {
+            new CSingleTrackPlayInstanceSetupScreen(this, selected, (loop, pitch) -> {
                 this.minecraft.gui.setScreen(null);
-                CPlaySoundController.playFromUi(this.minecraft, selected, loop, pitch, this.sourceType);
+                CPlaybackController.playFromUi(this.minecraft, selected, loop, pitch, this.sourceType);
             })
         );
     }
@@ -733,7 +733,7 @@ public final class CSingleTrackSelectScreen extends Screen {
             return;
         }
 
-        List<Identifier> sameNamespaceTracks = this.allSounds.stream()
+        List<Identifier> sameNamespaceTracks = this.allTracks.stream()
             .filter(id -> id.getNamespace().equals(selected.getNamespace()))
             .toList();
         this.minecraft.gui.setScreen(new CRenameTrackScreen(this, selected, sameNamespaceTracks, this::refreshVisibleEntries, this.sourceType));
@@ -768,7 +768,7 @@ public final class CSingleTrackSelectScreen extends Screen {
     }
 
     private final class SoundSelectionList extends ObjectSelectionList<SoundSelectionList.Entry> {
-        private SoundSelectionList(Minecraft minecraft, CSingleTrackSelectScreen ignoredScreen, int width, int height) {
+        private SoundSelectionList(Minecraft minecraft, int width, int height) {
             super(minecraft, width, height, 0, LIST_ROW_HEIGHT);
             this.centerListVertically = false;
         }
@@ -811,7 +811,7 @@ public final class CSingleTrackSelectScreen extends Screen {
         @Override
         public void setSelected(Entry entry) {
             super.setSelected(entry);
-            CSingleTrackSelectScreen.this.updateButtonStates();
+            CSingleTrackScreen.this.updateButtonStates();
         }
 
         private static abstract class Entry extends ObjectSelectionList.Entry<Entry> {
@@ -820,7 +820,7 @@ public final class CSingleTrackSelectScreen extends Screen {
         private final class EmptyEntry extends Entry {
             @Override
             public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
-                guiGraphics.centeredText(CSingleTrackSelectScreen.this.font, Component.translatable("screen.custommusicclientsideplayer.playlist_editor.empty"), this.getX() + this.getWidth() / 2, this.getContentYMiddle() - 4, COLOR_TEXT_GRAY);
+                guiGraphics.centeredText(CSingleTrackScreen.this.font, Component.translatable("screen.custommusicclientsideplayer.playlist_editor.empty"), this.getX() + this.getWidth() / 2, this.getContentYMiddle() - 4, COLOR_TEXT_GRAY);
             }
 
             @Override
@@ -833,27 +833,27 @@ public final class CSingleTrackSelectScreen extends Screen {
         private final class SoundEntry extends Entry {
             private final SoundSelectionList list;
             private final Identifier id;
-            private final int order;
+            private final int trackNumber;
 
-            private SoundEntry(Identifier id, int order) {
+            private SoundEntry(Identifier id, int trackNumber) {
                 this.list = SoundSelectionList.this;
                 this.id = id;
-                this.order = order;
+                this.trackNumber = trackNumber;
             }
 
             @Override
             public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
                 int mouseX = guiGraphics.mouseX();
                 int mouseY = guiGraphics.mouseY();
-                Font font = CSingleTrackSelectScreen.this.font;
+                Font font = CSingleTrackScreen.this.font;
                 Identifier icon = this.id.getNamespace().equals("minecraft") ? MC_MUS_ICON : OTHER_MUS_ICON;
                 guiGraphics.blit(GuiPipeline.TEXTURED, icon, this.getContentX(), this.getContentY(), 0.0F, 0.0F, 32, 32, 32, 32);
 
                 int textX = this.getContentX() + 34;
                 CListNameRenderer.extract(guiGraphics, font,
                     Component.translatable("screen.custommusicclientsideplayer.view_tracks.track_order",
-                        this.order, CSingleTrackSelectScreen.this.highlightedName(this.id)),
-                    CTrackNameRepository.getCustomName(CSingleTrackSelectScreen.this.sourceType, this.id) == null
+                        this.trackNumber, CSingleTrackScreen.this.highlightedName(this.id)),
+                    CTrackNameRepository.getCustomName(CSingleTrackScreen.this.sourceType, this.id) == null
                         ? COLOR_TEXT_WHITE : 0xFFFFFF55,
                     textX, this.getContentY() + 1, this.getContentRight(), this.list,
                     this.list.scrollBarX(), mouseX, mouseY);
@@ -873,15 +873,15 @@ public final class CSingleTrackSelectScreen extends Screen {
 
             @Override
             @SuppressWarnings("all")
-            public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
-                CSingleTrackSelectScreen.this.playUiClickSound();
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+                CSingleTrackScreen.this.playUiClickSound();
                 this.list.setSelected(this);
                 return true;
             }
 
             private Component buildDescription(Identifier id) {
                 return Component.translatable(
-                    CSingleTrackSelectScreen.this.sourceType == CTrackSourceType.OGG_RESOURCE
+                    CSingleTrackScreen.this.sourceType == CTrackSourceType.OGG_RESOURCE
                         ? "screen.custommusicclientsideplayer.common.music_file_from"
                         : "screen.custommusicclientsideplayer.common.sound_event_from",
                     Component.literal(id.getNamespace()).withStyle(style -> style.withBold(true))

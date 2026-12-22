@@ -450,7 +450,7 @@ public final class CModConfigScreen extends Screen {
             return;
         }
 
-        this.minecraft.gui.setScreen(new CImportMessageScreen(
+        this.minecraft.gui.setScreen(new CMessageDialogScreen(
             this,
             IMPORT_WARNING_TITLE,
             IMPORT_WARNING_BODY,
@@ -562,9 +562,9 @@ public final class CModConfigScreen extends Screen {
 
     private void showImportSuccess(Path path) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.SUCCESS,
+                CNotificationToast.Kind.SUCCESS,
                 IMPORT_SUCCESS_TOAST_TITLE,
                 Component.translatable(IMPORT_SUCCESS_TOAST_DESCRIPTION_KEY, displayPath(path))
             );
@@ -573,9 +573,9 @@ public final class CModConfigScreen extends Screen {
 
     private void showExportSuccess(Path path) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.SUCCESS,
+                CNotificationToast.Kind.SUCCESS,
                 EXPORT_SUCCESS_TOAST_TITLE,
                 Component.translatable(EXPORT_SUCCESS_TOAST_DESCRIPTION_KEY, displayPath(path))
             );
@@ -584,9 +584,9 @@ public final class CModConfigScreen extends Screen {
 
     private void showExportError(Path path) {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.FAILURE,
+                CNotificationToast.Kind.FAILURE,
                 EXPORT_FAILED_TOAST_TITLE,
                 Component.translatable(EXPORT_FAILED_TOAST_DESCRIPTION_KEY, displayPath(path))
             );
@@ -596,9 +596,9 @@ public final class CModConfigScreen extends Screen {
 
     private void showExportDialogError() {
         if (this.minecraft != null) {
-            CTransferToast.show(
+            CNotificationToast.show(
                 this.minecraft,
-                CTransferToast.Kind.FAILURE,
+                CNotificationToast.Kind.FAILURE,
                 EXPORT_FAILED_TOAST_TITLE,
                 Component.translatable(EXPORT_DIALOG_FAILED_TOAST_DESCRIPTION_KEY)
             );
@@ -625,7 +625,7 @@ public final class CModConfigScreen extends Screen {
 
     private void openImportMessageScreen(Component title, Component body) {
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(new CImportMessageScreen(
+            this.minecraft.gui.setScreen(new CMessageDialogScreen(
                 this,
                 title,
                 body,
@@ -640,7 +640,7 @@ public final class CModConfigScreen extends Screen {
     }
 
     public static void acceptMenuShortcutSettings(Screen screen, CModConfig applied) {
-        Screen parent = screen instanceof CImportMessageScreen message ? message.parentScreen() : screen;
+        Screen parent = screen instanceof CMessageDialogScreen message ? message.parentScreen() : screen;
         if (parent instanceof CModConfigScreen editor) {
             editor.editSession.acceptMenuShortcutSettings(applied);
             editor.syncOptionWidgets();

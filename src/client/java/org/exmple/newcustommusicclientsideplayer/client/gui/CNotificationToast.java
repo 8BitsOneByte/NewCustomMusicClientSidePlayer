@@ -12,7 +12,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-public final class CTransferToast implements Toast {
+public final class CNotificationToast implements Toast {
     private static final Identifier BACKGROUND_SPRITE = Identifier.withDefaultNamespace("toast/advancement");
     private static final int WIDTH = 160;
     private static final int HEIGHT = 32;
@@ -36,15 +36,15 @@ public final class CTransferToast implements Toast {
     private boolean changed = true;
     private Toast.Visibility wantedVisibility = Toast.Visibility.HIDE;
 
-    private CTransferToast(Font font, Kind kind, Component title, Component description) {
+    private CNotificationToast(Font font, Kind kind, Component title, Component description) {
         this.reset(font, kind, title, description);
     }
 
     public static void show(Minecraft client, Kind kind, Component title, Component description) {
         ToastManager toastManager = client.gui.toastManager();
-        CTransferToast toast = toastManager.getToast(CTransferToast.class, kind.token());
+        CNotificationToast toast = toastManager.getToast(CNotificationToast.class, kind.token());
         if (toast == null) {
-            toastManager.addToast(new CTransferToast(client.font, kind, title, description));
+            toastManager.addToast(new CNotificationToast(client.font, kind, title, description));
             return;
         }
 

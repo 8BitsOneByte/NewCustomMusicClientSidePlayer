@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 
 public final class CSkipRandomCommand {
     private CSkipRandomCommand() {
@@ -19,7 +19,7 @@ public final class CSkipRandomCommand {
     }
 
     private static int executeSkipRandom(FabricClientCommandSource source) {
-        CPlaySoundController.SkipResult result = CPlaySoundController.skipPlaylistRandom();
+        CPlaybackController.SkipResult result = CPlaybackController.skipPlaylistRandom();
         return switch (result) {
             case SUCCESS -> 1;
             case TARGET_NOT_PLAYABLE -> {

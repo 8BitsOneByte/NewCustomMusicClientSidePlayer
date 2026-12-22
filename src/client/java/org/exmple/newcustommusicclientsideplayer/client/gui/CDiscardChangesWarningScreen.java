@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * Reuses the import-warning presentation and its twelve-line scrolling threshold while protecting
  * against an accidental rapid double-Esc.
  */
-public final class CDiscardChangesWarningScreen extends CImportMessageScreen {
+public final class CDiscardChangesWarningScreen extends CMessageDialogScreen {
     private static final Component KEEP_EDITING =
         Component.translatable("screen.custommusicclientsideplayer.unsaved_changes.keep_editing");
     private static final Component DISCARD_CHANGES =

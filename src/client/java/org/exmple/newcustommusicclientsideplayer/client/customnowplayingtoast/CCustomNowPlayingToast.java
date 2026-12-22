@@ -13,7 +13,7 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
 import org.exmple.newcustommusicclientsideplayer.client.config.CNowPlayingToastMode;
 import org.exmple.newcustommusicclientsideplayer.client.playback.CManagedSoundInstance;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 
 public final class CCustomNowPlayingToast implements Toast {
     private static final Object TOKEN = new Object();
@@ -107,7 +107,7 @@ public final class CCustomNowPlayingToast implements Toast {
 
     private boolean canShow() {
         return NewcustommusicclientsideplayerClient.getModConfig().nowPlayingToastMode() != CNowPlayingToastMode.OFF
-            && sound != null && sound == CPlaySoundController.currentSoundForMusicHints();
+            && sound != null && sound == CPlaybackController.currentSoundForMusicHints();
     }
 
     private static void extractCard(GuiGraphicsExtractor graphics, Font font, Component title, int x, int y) {
@@ -122,12 +122,12 @@ public final class CCustomNowPlayingToast implements Toast {
 
     public static final class PauseDisplay {
         public void extract(GuiGraphicsExtractor graphics, Font font, int screenWidth) {
-            CManagedSoundInstance current = CPlaySoundController.currentSoundForMusicHints();
+            CManagedSoundInstance current = CPlaybackController.currentSoundForMusicHints();
             if (NewcustommusicclientsideplayerClient.getModConfig().nowPlayingToastMode() != CNowPlayingToastMode.ON_PLUS
                 || current == null) {
                 return;
             }
-            Component title = CPlaySoundController.currentMusicHintTitle(current);
+            Component title = CPlaybackController.currentMusicHintTitle(current);
             extractCard(graphics, font, title, screenWidth - getWidth(font, title), 0);
         }
     }

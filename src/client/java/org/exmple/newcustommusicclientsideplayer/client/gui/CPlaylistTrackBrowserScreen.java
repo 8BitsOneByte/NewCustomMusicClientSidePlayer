@@ -20,12 +20,12 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameRepository;
 
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 
-public final class CPlaylistTracksViewScreen extends Screen {
+public final class CPlaylistTrackBrowserScreen extends Screen {
     private static final Identifier MC_MUS_ICON = Identifier.fromNamespaceAndPath(NewcustommusicclientsideplayerClient.MOD_ID, "textures/gui/mc_mus_icon.png");
     private static final Identifier OTHER_MUS_ICON = Identifier.fromNamespaceAndPath(NewcustommusicclientsideplayerClient.MOD_ID, "textures/gui/other_mus_icon.png");
     private static final int COLOR_INCOMPATIBLE_ROW = -8978432;
@@ -42,11 +42,11 @@ public final class CPlaylistTracksViewScreen extends Screen {
     private TrackSelectionList trackSelectionList;
     private Button renameTrackButton;
 
-    public CPlaylistTracksViewScreen(Screen parent, String playlistName, List<Identifier> tracks) {
+    public CPlaylistTrackBrowserScreen(Screen parent, String playlistName, List<Identifier> tracks) {
         this(parent, playlistName, tracks, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
     }
 
-    public CPlaylistTracksViewScreen(Screen parent, String playlistName, List<Identifier> tracks, CTrackSourceType sourceType) {
+    public CPlaylistTrackBrowserScreen(Screen parent, String playlistName, List<Identifier> tracks, CTrackSourceType sourceType) {
         super(Component.translatable("screen.custommusicclientsideplayer.view_tracks.title"));
         this.sourceType = sourceType;
         this.parent = parent;
@@ -156,9 +156,9 @@ public final class CPlaylistTracksViewScreen extends Screen {
     }
 
     private static final class TrackSelectionList extends ObjectSelectionList<TrackSelectionList.Entry> {
-        private final CPlaylistTracksViewScreen screen;
+        private final CPlaylistTrackBrowserScreen screen;
 
-        private TrackSelectionList(Minecraft minecraft, CPlaylistTracksViewScreen screen, int width, int height) {
+        private TrackSelectionList(Minecraft minecraft, CPlaylistTrackBrowserScreen screen, int width, int height) {
             super(minecraft, width, height, 0, 36);
             this.screen = screen;
             this.centerListVertically = false;
@@ -204,9 +204,9 @@ public final class CPlaylistTracksViewScreen extends Screen {
         }
 
         private static final class EmptyEntry extends Entry {
-            private final CPlaylistTracksViewScreen screen;
+            private final CPlaylistTrackBrowserScreen screen;
 
-            private EmptyEntry(CPlaylistTracksViewScreen screen) {
+            private EmptyEntry(CPlaylistTrackBrowserScreen screen) {
                 this.screen = screen;
             }
 
@@ -222,14 +222,14 @@ public final class CPlaylistTracksViewScreen extends Screen {
         }
 
         private static final class TrackEntry extends Entry {
-            private final CPlaylistTracksViewScreen screen;
+            private final CPlaylistTrackBrowserScreen screen;
             private final Identifier track;
-            private final int order;
+            private final int trackNumber;
 
-            private TrackEntry(CPlaylistTracksViewScreen screen, Identifier track, int order) {
+            private TrackEntry(CPlaylistTrackBrowserScreen screen, Identifier track, int trackNumber) {
                 this.screen = screen;
                 this.track = track;
-                this.order = order;
+                this.trackNumber = trackNumber;
             }
 
             @Override
@@ -238,7 +238,7 @@ public final class CPlaylistTracksViewScreen extends Screen {
                 int mouseY = guiGraphics.mouseY();
                 Font font = this.screen.font;
                 boolean missingNamespace = !this.screen.availableNamespaces.contains(this.track.getNamespace());
-                boolean unplayableTrack = !CPlaySoundController.isTrackPlayable(this.screen.minecraft, this.track, this.screen.sourceType);
+                boolean unplayableTrack = !CPlaybackController.isTrackPlayable(this.screen.minecraft, this.track, this.screen.sourceType);
                 if (missingNamespace || unplayableTrack) {
                     guiGraphics.fill(this.getContentX() - 1, this.getContentY() - 1, this.getContentRight() + 1, this.getContentBottom() + 1, COLOR_INCOMPATIBLE_ROW);
                 }
@@ -249,7 +249,7 @@ public final class CPlaylistTracksViewScreen extends Screen {
                 int textX = this.getContentX() + 34;
                 boolean nameTooltip = CListNameRenderer.extract(guiGraphics, font,
                     Component.translatable("screen.custommusicclientsideplayer.view_tracks.track_order",
-                        this.order, this.screen.getDisplayName(this.track)),
+                        this.trackNumber, this.screen.getDisplayName(this.track)),
                     CTrackSourcePresentation.nameColor(this.screen.sourceType, this.track),
                     textX, this.getContentY() + 1, this.getContentRight(), this.screen.trackSelectionList,
                     this.screen.trackSelectionList.scrollBarX(), mouseX, mouseY);
@@ -270,7 +270,7 @@ public final class CPlaylistTracksViewScreen extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
                 this.screen.trackSelectionList.setSelected(this);
                 return true;
             }

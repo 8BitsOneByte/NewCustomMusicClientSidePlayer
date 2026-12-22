@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaySoundController;
+import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 
 public final class CResumeCommand {
     private CResumeCommand() {
@@ -19,7 +19,7 @@ public final class CResumeCommand {
     }
 
     private static int executeResume(FabricClientCommandSource source) {
-        CPlaySoundController.PauseResult result = CPlaySoundController.resumePaused();
+        CPlaybackController.PauseResult result = CPlaybackController.resumePaused();
         return switch (result) {
             case RESUMED -> {
                 source.sendFeedback(Component.translatable("message.newcustommusicclientsideplayer.pause.resumed").withStyle(ChatFormatting.GREEN));
