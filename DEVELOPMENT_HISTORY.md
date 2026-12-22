@@ -632,3 +632,11 @@ This entry records maintenance completed during the `1.4.4-beta2` stabilization 
 - Parsed all 101 remaining Java sources with Tree-sitter without syntax diagnostics. Checked references to the removed classes and methods. Both playlist playback calls use the seven-argument signatures, and all three playlist save calls pass `CPlaylistData`.
 - Parsed both language files and checked for duplicate keys. Each file went from 305 to 300 keys. Both locales have the same key set, and all remaining keys, values and their order match the previous revision.
 - The cleanup removed 152 lines across eight Java files and two language files. `git diff --check` passed.
+
+### Source and build comments
+
+- Removed the obsolete legacy marker above `CPlaySoundController.playPlaylist` and the inline remark after `@SuppressWarnings("all")` on the empty entry's narration method in `CSingleTrackSelectScreen`.
+- Consolidated the explanation of atomic replacement in the Javadoc for `CModConfigRepository.save`. Shortened the comments in `CDiscardChangesWarningScreen` and `CModConfigScreen` to describe the scrolling threshold, double-Esc protection, button states and Done tooltip.
+- Clarified the import policy in `CModConfigTransferService.scanConfig`. Known fields must have the expected JSON type and pass subsequent validation, including checks for recognized enum values and an integer playback volume within the allowed range.
+- Removed template comments in `build.gradle` covering dependency repositories, version properties, UTF-8 compilation, source JAR generation and Maven publication. Removed the generic heap size comment and the duplicate Fabric version lookup link from `gradle.properties`.
+- Parsed the six edited Java files with Tree-sitter before and after the cleanup. All six parsed without syntax diagnostics and had identical non-comment token sequences. The non-comment lines in `build.gradle` and `gradle.properties` matched byte for byte.

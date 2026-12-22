@@ -529,7 +529,7 @@ public final class CModConfigScreen extends Screen {
     /**
      * Back remains available in every state. Apply is enabled exactly while the draft differs from
      * the last successfully applied baseline, while Done is enabled only for a clean session. The
-     * Done tooltip is present only in the dirty state; the self-evident disabled Apply state has none.
+     * Done tooltip is present only in the dirty state.
      */
     private void updateButtonStates() {
         boolean dirty = this.editSession.isDirty();

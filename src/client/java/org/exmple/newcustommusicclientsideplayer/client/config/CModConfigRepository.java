@@ -247,7 +247,6 @@ public final class CModConfigRepository {
         Path temporaryPath = Files.createTempFile(parent, "config-", ".tmp");
         try {
             Files.writeString(temporaryPath, json, StandardCharsets.UTF_8);
-            // Publish the complete document in one operation; unsupported atomic moves fail the save.
             Files.move(
                 temporaryPath,
                 this.configPath,

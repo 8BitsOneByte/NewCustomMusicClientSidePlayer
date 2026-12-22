@@ -10,8 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Reuses the import-warning presentation and its twelve-line scrolling threshold while protecting
- * against an accidental rapid double-Esc. Caller-provided components remain style-aware so later
- * configuration details can use the same panel without changing this screen's navigation contract.
+ * against an accidental rapid double-Esc.
  */
 public final class CDiscardChangesWarningScreen extends CImportMessageScreen {
     private static final Component KEEP_EDITING =

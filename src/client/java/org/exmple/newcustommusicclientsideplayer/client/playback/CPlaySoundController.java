@@ -332,7 +332,6 @@ public final class CPlaySoundController {
 
         return 1;
     }
-//Legacy method
 
     public static int playPlaylist(FabricClientCommandSource source, String name, List<Identifier> playlist, boolean loop, boolean shuffle, int startTrackIndex, CTrackSourceType type) {
         Minecraft client = source.getClient();

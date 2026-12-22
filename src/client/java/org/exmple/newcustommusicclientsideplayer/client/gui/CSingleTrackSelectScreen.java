@@ -824,7 +824,7 @@ public final class CSingleTrackSelectScreen extends Screen {
             }
 
             @Override
-            @SuppressWarnings("all")//掩耳盗铃？LOL
+            @SuppressWarnings("all")
             public Component getNarration() {
                 return Component.translatable("screen.custommusicclientsideplayer.playlist_editor.empty");
             }

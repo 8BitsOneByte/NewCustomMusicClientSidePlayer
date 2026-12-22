@@ -126,7 +126,7 @@ public final class CModConfigTransferService {
 
         // Compatibility policy:
         // - missing known fields keep the current draft value and do not warn;
-        // - known fields with the expected type are imported;
+        // - known fields are imported only if they have the expected type and pass subsequent validation;
         // - known fields with any other JSON type are skipped and reported;
         // - unknown fields, including formatVersion metadata, are ignored.
         if (configObject.has(KEEP_PLAYING_IN_GAME_MENU_KEY)) {
