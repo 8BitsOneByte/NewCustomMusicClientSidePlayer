@@ -25,7 +25,7 @@ import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistReposit
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistData;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
 import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
-import org.exmple.newcustommusicclientsideplayer.client.gui.CPlaylistEditorScreen;
+import org.exmple.newcustommusicclientsideplayer.client.gui.playlist.CPlaylistEditorScreen;
 
 
 public final class CPlaylistCommand {
@@ -291,6 +291,10 @@ public final class CPlaylistCommand {
                 return 0;
             }
 
+            if (CPlaylistRepository.storageStatus().restricted()) {
+                source.sendError(Component.translatable("screen.custommusicclientsideplayer.error.open_playlist_failed"));
+                return 0;
+            }
             initialPlaylist = CPlaylistRepository.getPlaylist(normalizedName, type).orElseThrow(() -> new IOException("Missing playlist")).tracks();
         } catch (IOException exception) {
             source.sendError(Component.translatable("screen.custommusicclientsideplayer.error.open_playlist_failed"));

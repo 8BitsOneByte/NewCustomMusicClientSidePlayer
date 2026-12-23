@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.playlist;
 
 import java.util.List;
 import java.util.HashSet;
@@ -21,6 +21,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
+import org.exmple.newcustommusicclientsideplayer.client.gui.track.CTrackSourcePresentation;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CListNameRenderer;
 import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameRepository;
 import org.jspecify.annotations.Nullable;

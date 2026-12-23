@@ -1,7 +1,11 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.track;
 
 import java.io.IOException;
 import net.minecraft.ChatFormatting;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CNotificationToast;
+import org.exmple.newcustommusicclientsideplayer.client.gui.dialog.CMessageDialogScreen;
+import org.exmple.newcustommusicclientsideplayer.client.gui.dialog.CPlaylistImportWarningFormatter;
+import org.exmple.newcustommusicclientsideplayer.client.gui.dialog.CTrackNameImportWarningFormatter;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 import org.exmple.newcustommusicclientsideplayer.client.audio.catalog.CAudioCatalog;
 import org.exmple.newcustommusicclientsideplayer.client.audio.catalog.COggTrackNames;
@@ -37,6 +41,9 @@ import org.exmple.newcustommusicclientsideplayer.client.bootstrap.Newcustommusic
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownGeometry.ExpansionDirection;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownScreenCoordinator;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownSelector;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CFileDialogUtil;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CListNameRenderer;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CTextWrapper;
 import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameImportException;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameImportPreview;
@@ -121,6 +128,7 @@ public final class CSingleTrackScreen extends Screen {
     private Button playSelectedTrackButton;
     private Button renameTrackButton;
     private Button restoreTrackNameButton;
+    private Tooltip restoreNameTooltip;
     private String searchQuery = "";
     private Pattern searchPattern;
 
@@ -139,6 +147,7 @@ public final class CSingleTrackScreen extends Screen {
 
     @Override
     protected void init() {
+        this.restoreNameTooltip = CTextWrapper.tooltip(this.font, RESTORE_TRACK_NAME_TOOLTIP);
         this.dropdownCoordinator.resetForRebuild();
         this.layout.removeChildren();
         this.updateHeaderMetrics();
@@ -450,7 +459,7 @@ public final class CSingleTrackScreen extends Screen {
         if (this.restoreTrackNameButton != null) {
             this.restoreTrackNameButton.active = hasCustomName;
             this.restoreTrackNameButton.setTooltip(
-                hasCustomName ? Tooltip.create(RESTORE_TRACK_NAME_TOOLTIP) : null
+                hasCustomName ? this.restoreNameTooltip : null
             );
         }
     }

@@ -3,6 +3,7 @@ package org.exmple.newcustommusicclientsideplayer.client.gui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import net.minecraft.client.gui.components.AbstractTextAreaWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.FittingMultiLineTextWidget;
 import net.minecraft.client.gui.layouts.GridLayout;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CTextWrapper;
 
 public final class CTipsScreen extends Screen {
     private static final String TIP_KEY_PREFIX =
@@ -57,10 +59,7 @@ public final class CTipsScreen extends Screen {
 
         LinearLayout content = LinearLayout.vertical().spacing(CONTENT_SPACING);
         content.defaultCellSetting().alignHorizontallyCenter();
-        int tipAreaWidth = Math.min(
-            TIP_AREA_MAX_WIDTH,
-            Math.max(BACK_BUTTON_WIDTH, this.width - TIP_AREA_HORIZONTAL_MARGIN)
-        );
+        int tipAreaWidth = this.tipWidth();
         int tipAreaHeight = Math.max(
             this.font.lineHeight + 8,
             Math.min(
@@ -116,6 +115,10 @@ public final class CTipsScreen extends Screen {
 
     @Override
     protected void repositionElements() {
+        if (this.tipWidget.getWidth() != this.tipWidth()) {
+            this.tipWidget.setWidth(this.tipWidth());
+            this.showCurrentTip();
+        }
         this.layout.arrangeElements();
     }
 
@@ -167,12 +170,17 @@ public final class CTipsScreen extends Screen {
         }
     }
 
+    private int tipWidth() {
+        return Math.min(TIP_AREA_MAX_WIDTH, Math.max(BACK_BUTTON_WIDTH, this.width - TIP_AREA_HORIZONTAL_MARGIN));
+    }
+
     private Component currentTip() {
         if (this.tips.isEmpty()) {
             return Component.literal(" ");
         }
 
-        return this.tips.get(this.tipIndex);
+        return CTextWrapper.multiline(CTextWrapper.wrap(this.font, this.tips.get(this.tipIndex),
+            this.tipWidth() - AbstractTextAreaWidget.DEFAULT_TOTAL_PADDING));
     }
 
     private void ensureTipsLoaded() {

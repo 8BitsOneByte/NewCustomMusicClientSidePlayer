@@ -15,6 +15,6 @@ public record CPlaylistStorageStatus(State state, List<String> unreadablePlaylis
     }
 
     public enum State {
-        READY, MISSING, PARTIAL, UNSUPPORTED_VERSION, INVALID_DATA, IO_ERROR
+        READY, MISSING, PARTIAL, READ_ONLY, UNSUPPORTED_VERSION, INVALID_DATA, IO_ERROR
     }
 }

@@ -16,6 +16,6 @@ public final class CPlaylistStorageException extends IOException {
 
     public enum Reason {
         UNSUPPORTED_VERSION, INVALID_DATA, UNREADABLE_PLAYLIST, SOURCE_MISMATCH,
-        ARCHIVE_CONFLICT, STORAGE_CHANGED, NAME_CONFLICT
+        ARCHIVE_CONFLICT, READ_ONLY, STORAGE_CHANGED, NAME_CONFLICT
     }
 }

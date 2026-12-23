@@ -1,14 +1,16 @@
 package org.exmple.newcustommusicclientsideplayer.client.storage;
 
+import java.nio.file.Path;
 import com.google.gson.JsonObject;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
+import org.jspecify.annotations.Nullable;
 
 public final class CPlaylistRepository {
     private static final CPlaylistStore STORE = new CPlaylistStore(FabricLoader.getInstance()
@@ -70,10 +72,7 @@ public final class CPlaylistRepository {
     }
 
     public static synchronized List<PlaylistSummary> listPlaylistSummaries(CTrackSourceType type) throws IOException {
-        List<PlaylistSummary> summaries = new ArrayList<>();
-        STORE.readablePlaylists(type).forEach((name, data) -> summaries.add(
-            new PlaylistSummary(name, data.tracks().size(), data.modifiedAt(), type)));
-        return summaries;
+        return STORE.summaries(type);
     }
 
     public static synchronized Optional<CPlaylistData> getPlaylist(String name, CTrackSourceType type) throws IOException {
@@ -101,14 +100,57 @@ public final class CPlaylistRepository {
         return new ImportResult(playlists.size());
     }
 
-    public record PlaylistSummary(String name, int trackCount, long modifiedAt, CTrackSourceType sourceType) {
+    public enum PlaylistStatus {
+        NORMAL, DAMAGED, SOURCE_CONFLICT
     }
 
-    public record ImportPlaylist(String name, CTrackSourceType sourceType, List<Identifier> tracks, long modifiedAt) {
+    public record PlaylistSummary(String name, int trackCount, long modifiedAt, CTrackSourceType sourceType,
+                                  PlaylistStatus status) {
+    }
+
+    public record RecoveryNotice(Set<CTrackSourceType> groups, Path file, boolean recovered) {
+        public RecoveryNotice {
+            groups = Set.copyOf(groups);
+            file = file.toAbsolutePath().normalize();
+        }
+    }
+
+    public record BrowseResult(List<PlaylistSummary> summaries, boolean readOnly, boolean failed,
+                               @Nullable RecoveryNotice notice) {
+    }
+
+    public static BrowseResult browse(CTrackSourceType type) throws IOException {
+        return STORE.browse(type);
+    }
+
+    public static List<Identifier> previewTracks(String name, CTrackSourceType type) throws IOException {
+        return STORE.previewTracks(name, type);
+    }
+
+    public static void renameConflict(String name, String replacement, CTrackSourceType type) throws IOException {
+        STORE.renameConflict(name, replacement, type);
+    }
+
+    public static void recreate(String name, CTrackSourceType type) throws IOException {
+        STORE.recreate(name, type);
+    }
+
+    public record ImportPlaylist(String name, CTrackSourceType sourceType, List<Identifier> tracks, long modifiedAt,
+                                 @Nullable JsonObject document) {
+        public ImportPlaylist(String name, CTrackSourceType sourceType, List<Identifier> tracks, long modifiedAt) {
+            this(name, sourceType, tracks, modifiedAt, null);
+        }
+
         public ImportPlaylist {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(sourceType, "sourceType");
             tracks = List.copyOf(tracks);
+            document = document == null ? null : document.deepCopy();
+        }
+
+        @Override
+        public @Nullable JsonObject document() {
+            return document == null ? null : document.deepCopy();
         }
     }
 

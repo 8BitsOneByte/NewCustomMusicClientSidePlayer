@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.playlist;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import org.exmple.newcustommusicclientsideplayer.client.gui.track.CTrackSourcePresentation;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -43,6 +44,9 @@ public final class CRenamePlaylistScreen extends Screen {
     private EditBox nameEdit;
     @Nullable
     private Button renameButton;
+    @Nullable
+    private Button cancelButton;
+    private boolean saving;
 
     public CRenamePlaylistScreen(Screen parent, String originalName, Consumer<String> onRename) {
         this(parent, originalName, onRename, NewcustommusicclientsideplayerClient.getModConfig().defaultTrackSource());
@@ -58,12 +62,13 @@ public final class CRenamePlaylistScreen extends Screen {
 
     @Override
     protected void init() {
+        String draftName = this.nameEdit == null ? this.originalName : this.nameEdit.getValue();
         this.loadExistingNames();
 
         EditBox nameEdit = new EditBox(this.font, this.width / 2 - INPUT_BOX_WIDTH / 2, 160, INPUT_BOX_WIDTH, 20, NAME_LABEL);
         nameEdit.setMaxLength(INPUT_MAX_LENGTH);
         nameEdit.setHint(NAME_HINT);
-        nameEdit.setValue(this.originalName);
+        nameEdit.setValue(draftName);
         nameEdit.setResponder(ignoredName -> this.updateValidationState());
         this.nameEdit = nameEdit;
         this.addRenderableWidget(nameEdit);
@@ -74,18 +79,27 @@ public final class CRenamePlaylistScreen extends Screen {
                 .build()
         );
 
-        this.addRenderableWidget(
+        this.cancelButton = this.addRenderableWidget(
             Button.builder(CommonComponents.GUI_CANCEL, ignoredButton -> this.onClose())
                 .bounds(this.width / 2 + 5, this.height - 28, 150, 20)
                 .build()
         );
 
+        this.setSaving(this.saving);
+    }
+
+    void setSaving(boolean saving) {
+        this.saving = saving;
+        Objects.requireNonNull(this.nameEdit).setEditable(!saving);
+        Objects.requireNonNull(this.cancelButton).active = !saving;
         this.updateValidationState();
     }
 
     @Override
     public void onClose() {
-        this.minecraft.gui.setScreen(this.parent);
+        if (!this.saving) {
+            this.minecraft.gui.setScreen(this.parent);
+        }
     }
 
     @Override
@@ -108,7 +122,7 @@ public final class CRenamePlaylistScreen extends Screen {
     private void updateValidationState() {
         Component error = this.validateCurrentName();
         Button renameButton = Objects.requireNonNull(this.renameButton);
-        renameButton.active = error == null;
+        renameButton.active = !this.saving && error == null;
         renameButton.setTooltip(error == null ? null : Tooltip.create(error));
     }
 
@@ -136,6 +150,9 @@ public final class CRenamePlaylistScreen extends Screen {
     }
 
     private void renamePlaylist() {
+        if (this.saving || this.minecraft.gui.screen() != this) {
+            return;
+        }
         Component error = this.validateCurrentName();
         if (error != null) {
             this.updateValidationState();

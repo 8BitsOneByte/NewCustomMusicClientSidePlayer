@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.playlist;
 
 import java.io.IOException;
 import java.util.HashSet;
@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import org.exmple.newcustommusicclientsideplayer.client.gui.track.CTrackSourcePresentation;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
 import org.jspecify.annotations.Nullable;
 

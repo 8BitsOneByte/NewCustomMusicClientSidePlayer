@@ -1,10 +1,12 @@
 package org.exmple.newcustommusicclientsideplayer.client.storage;
 
+import com.google.gson.JsonObject;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 public final class CPlaylistImportPreview {
     private final Map<CTrackSourceType, CPlaylistImportPreview> sourceGroups;
@@ -107,12 +109,23 @@ public final class CPlaylistImportPreview {
         private final CTrackSourceType sourceType;
         private final List<Identifier> tracks;
         private final long modifiedAt;
+        private final @Nullable JsonObject document;
 
         public PlaylistToImport(String name, CTrackSourceType sourceType, List<Identifier> tracks, long modifiedAt) {
+            this(name, sourceType, tracks, modifiedAt, null);
+        }
+
+        PlaylistToImport(String name, CTrackSourceType sourceType, List<Identifier> tracks, long modifiedAt,
+                         @Nullable JsonObject document) {
             this.sourceType = Objects.requireNonNull(sourceType, "sourceType");
             this.name = Objects.requireNonNull(name, "name");
             this.tracks = List.copyOf(Objects.requireNonNull(tracks, "tracks"));
             this.modifiedAt = modifiedAt;
+            this.document = document == null ? null : document.deepCopy();
+        }
+
+        @Nullable JsonObject document() {
+            return this.document == null ? null : this.document.deepCopy();
         }
 
         public String name() {

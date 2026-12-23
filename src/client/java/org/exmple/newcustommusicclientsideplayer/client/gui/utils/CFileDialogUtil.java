@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.utils;
 
 import java.nio.ByteBuffer;
 import java.nio.file.Path;

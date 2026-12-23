@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.track;
 
 import java.io.IOException;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;

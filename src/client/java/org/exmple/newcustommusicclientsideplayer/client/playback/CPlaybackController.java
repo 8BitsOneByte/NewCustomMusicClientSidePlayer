@@ -2,7 +2,7 @@ package org.exmple.newcustommusicclientsideplayer.client.playback;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.exmple.newcustommusicclientsideplayer.client.gui.CNotificationToast;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CNotificationToast;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;

@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.config;
 
 import java.util.List;
 import java.util.Objects;
@@ -6,6 +6,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.exmple.newcustommusicclientsideplayer.client.config.CModConfig;
+import org.exmple.newcustommusicclientsideplayer.client.gui.dialog.CMessageDialogScreen;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -33,7 +35,7 @@ public final class CDiscardChangesWarningScreen extends CMessageDialogScreen {
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
     private final Runnable discardAction;
-    private final long escapeDiscardUnlockAtNanos;
+    private long escapeDiscardUnlockAtNanos;
     private int displayedRemainingSeconds = Integer.MIN_VALUE;
     private Component countdown = Component.empty();
 
@@ -56,7 +58,17 @@ public final class CDiscardChangesWarningScreen extends CMessageDialogScreen {
             discardAction
         );
         this.discardAction = Objects.requireNonNull(discardAction, "discardAction");
-        this.escapeDiscardUnlockAtNanos = System.nanoTime() + ESCAPE_DISCARD_DELAY_NANOS;
+        this.restartEscapeCountdown();
+    }
+
+    void refreshChanges(CModConfig applied, CModConfig draft) {
+        List<Component> changes = CConfigDiscardChangeFormatter.format(applied, draft);
+        if (this.hasSameListItems(changes)) {
+            return;
+        }
+
+        this.restartEscapeCountdown();
+        this.replaceListItems(changes);
     }
 
     @Override
@@ -89,6 +101,10 @@ public final class CDiscardChangesWarningScreen extends CMessageDialogScreen {
     @Override
     protected boolean focusPrimaryButtonOnInit() {
         return true;
+    }
+
+    private void restartEscapeCountdown() {
+        this.escapeDiscardUnlockAtNanos = System.nanoTime() + ESCAPE_DISCARD_DELAY_NANOS;
     }
 
     private boolean isEscapeDiscardUnlocked() {

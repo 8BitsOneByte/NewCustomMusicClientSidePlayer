@@ -1,5 +1,6 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.playlist;
 
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -7,11 +8,14 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -30,16 +34,28 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CNotificationToast;
+import org.exmple.newcustommusicclientsideplayer.client.gui.dialog.CMessageDialogScreen;
+import org.exmple.newcustommusicclientsideplayer.client.gui.dialog.CPlaylistImportWarningFormatter;
+import org.exmple.newcustommusicclientsideplayer.client.gui.track.CTrackSourcePresentation;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CFileDialogUtil;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CListNameRenderer;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CTextWrapper;
 import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistImportException;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistImportPreview;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository.PlaylistStatus;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistTransferService;
 
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistData;
 
 public class CPlaylistScreen extends Screen {
+    private static final Component EDIT = Component.translatable("screen.custommusicclientsideplayer.config_playlists.edit");
+    private static final Component RENAME_CONFLICT = Component.translatable("screen.custommusicclientsideplayer.config_playlists.source_conflict_rename");
+    private static final Component LOAD_FAILED = Component.translatable("screen.custommusicclientsideplayer.config_playlists.load_failed").withStyle(ChatFormatting.RED);
+    private static final Component READ_ONLY = Component.translatable("screen.custommusicclientsideplayer.config_playlists.read_only");
     private static final Component TITLE = Component.translatable("screen.custommusicclientsideplayer.config_playlists.title");
     private static final Component SEARCH_HINT = Component.translatable("screen.custommusicclientsideplayer.search").withStyle(EditBox.SEARCH_HINT_STYLE);
     private static final Component IMPORT_PLAYLISTS_TOOLTIP = Component.translatable("screen.custommusicclientsideplayer.playlist_transfer.import_tooltip");
@@ -110,9 +126,18 @@ public class CPlaylistScreen extends Screen {
     private Button importButton;
     private Button exportButton;
     private Button playSelectedListButton;
+    private Button createButton;
     private Button editButton;
     private Button deleteButton;
     private Button recreateButton;
+
+    private Tooltip readOnlyTooltip;
+    private boolean readOnly;
+    private boolean loadFailed;
+    private boolean recoveryFailureShown;
+    private CPlaylistRepository.RecoveryNotice recoveryNotice;
+    private final Tooltip conflictTooltip = Tooltip.create(
+        Component.translatable("screen.custommusicclientsideplayer.config_playlists.source_conflict_play"));
 
     private List<CPlaylistRepository.PlaylistSummary> allSummaries = List.of();
 
@@ -124,6 +149,7 @@ public class CPlaylistScreen extends Screen {
 
     @Override
     protected void init() {
+        this.readOnlyTooltip = CTextWrapper.tooltip(this.font, READ_ONLY);
         LinearLayout header = this.layout.addToHeader(LinearLayout.vertical().spacing(4));
         header.defaultCellSetting().alignHorizontallyCenter();
         header.addChild(new StringWidget(this.title, this.font));
@@ -161,12 +187,12 @@ public class CPlaylistScreen extends Screen {
             Button.builder(Component.translatable("screen.custommusicclientsideplayer.config_playlists.play_selected"), button -> this.onPlaySelected()).build(),
             2
         );
-        rowHelper.addChild(
+        this.createButton = rowHelper.addChild(
             Button.builder(Component.translatable("screen.custommusicclientsideplayer.config_playlists.create_new"), button -> this.onCreateNew()).build(),
             2
         );
         this.editButton = rowHelper.addChild(
-            Button.builder(Component.translatable("screen.custommusicclientsideplayer.config_playlists.edit"), button -> this.onEditSelected()).width(SMALL_BUTTON_WIDTH).build()
+            Button.builder(EDIT, button -> this.onEditSelected()).width(SMALL_BUTTON_WIDTH).build()
         );
         this.deleteButton = rowHelper.addChild(
             Button.builder(Component.translatable("screen.custommusicclientsideplayer.config_playlists.delete"), button -> this.onDeleteSelected()).width(SMALL_BUTTON_WIDTH).build()
@@ -218,17 +244,35 @@ public class CPlaylistScreen extends Screen {
         this.minecraft.gui.setScreen(this.parent);
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.recoveryNotice != null && this.minecraft.gui.screen() == this) {
+            var notice = this.recoveryNotice;
+            this.recoveryNotice = null;
+            this.minecraft.gui.setScreen(new CPlaylistRecoveryScreen(this, notice));
+        }
+    }
+
     private void reloadEntries() {
         try {
-            this.allSummaries = CPlaylistRepository.listPlaylistSummaries(this.sourceType);
-            this.refreshVisibleEntries();
+            var result = CPlaylistRepository.browse(this.sourceType);
+            this.allSummaries = result.summaries();
+            this.readOnly = result.readOnly();
+            this.loadFailed = result.failed();
+            if (result.notice() != null && (result.notice().recovered() || !this.recoveryFailureShown)) {
+                this.recoveryNotice = result.notice();
+            }
+            this.recoveryFailureShown = this.readOnly;
         } catch (IOException exception) {
             this.allSummaries = List.of();
+            this.loadFailed = true;
+            this.readOnly = false;
             if (this.minecraft.player != null) {
                 this.minecraft.player.sendSystemMessage(Component.translatable("screen.custommusicclientsideplayer.error.read_playlists_failed"));
             }
-            this.playlistSelectionList.setEntries(List.of());
         }
+        this.refreshVisibleEntries();
     }
 
     private void refreshVisibleEntries() {
@@ -246,33 +290,39 @@ public class CPlaylistScreen extends Screen {
     }
 
     private void updateButtonStates() {
-        boolean hasSelection = this.getSelectedSummary() != null;
+        var selected = this.getSelectedSummary();
+        boolean conflict = selected != null && selected.status() == PlaylistStatus.SOURCE_CONFLICT;
         boolean fullscreen = this.minecraft != null && this.minecraft.options.fullscreen().get();
-        Tooltip fullscreenTooltip = fullscreen ? Tooltip.create(MUST_DISABLE_FULLSCREEN) : null;
+        Tooltip blocked = this.readOnly ? this.readOnlyTooltip : null;
         if (this.importButton != null) {
-            this.importButton.active = !fullscreen;
-            this.importButton.setTooltip(fullscreen ? fullscreenTooltip : Tooltip.create(IMPORT_PLAYLISTS_TOOLTIP));
+            this.importButton.active = !this.readOnly && !fullscreen;
+            this.importButton.setTooltip(this.readOnly ? blocked : Tooltip.create(fullscreen ? MUST_DISABLE_FULLSCREEN : IMPORT_PLAYLISTS_TOOLTIP));
         }
-
         if (this.exportButton != null) {
             this.exportButton.active = !fullscreen;
-            this.exportButton.setTooltip(fullscreen ? fullscreenTooltip : Tooltip.create(EXPORT_PLAYLISTS_TOOLTIP));
+            this.exportButton.setTooltip(Tooltip.create(fullscreen ? MUST_DISABLE_FULLSCREEN : EXPORT_PLAYLISTS_TOOLTIP));
         }
-
         if (this.playSelectedListButton != null) {
-            this.playSelectedListButton.active = hasSelection;
+            this.playSelectedListButton.active = selected != null && !conflict;
+            this.playSelectedListButton.setTooltip(conflict ? this.conflictTooltip : null);
         }
-
+        if (this.createButton != null) {
+            this.createButton.active = !this.readOnly;
+            this.createButton.setTooltip(blocked);
+        }
         if (this.editButton != null) {
-            this.editButton.active = hasSelection;
+            Component label = conflict ? RENAME_CONFLICT : EDIT;
+            if (this.editButton.getMessage() != label) this.editButton.setMessage(label);
+            this.editButton.active = selected != null && !this.readOnly;
+            this.editButton.setTooltip(blocked);
         }
-
         if (this.deleteButton != null) {
-            this.deleteButton.active = hasSelection;
+            this.deleteButton.active = selected != null && !this.readOnly;
+            this.deleteButton.setTooltip(blocked);
         }
-
         if (this.recreateButton != null) {
-            this.recreateButton.active = hasSelection;
+            this.recreateButton.active = selected != null && !this.readOnly;
+            this.recreateButton.setTooltip(blocked);
         }
     }
 
@@ -323,7 +373,7 @@ public class CPlaylistScreen extends Screen {
     }
 
     private void onImportPlaylists() {
-        if (this.minecraft == null || this.minecraft.options.fullscreen().get()) {
+        if (this.readOnly || this.minecraft == null || this.minecraft.options.fullscreen().get()) {
             return;
         }
 
@@ -525,6 +575,7 @@ public class CPlaylistScreen extends Screen {
         }
 
         String playlistName = selectedSummary.name();
+        if (selectedSummary.status() == PlaylistStatus.SOURCE_CONFLICT) return;
         List<Identifier> playlist;
         try {
             playlist = CPlaylistRepository.getPlaylist(playlistName, this.sourceType).orElseThrow(() -> new IOException("Missing playlist")).tracks();
@@ -558,6 +609,12 @@ public class CPlaylistScreen extends Screen {
         }
 
         String playlistName = selectedSummary.name();
+        if (this.readOnly) return;
+        if (selectedSummary.status() == PlaylistStatus.SOURCE_CONFLICT) {
+            this.minecraft.gui.setScreen(new CRenamePlaylistScreen(this, playlistName,
+                replacement -> this.renameConflict(playlistName, replacement), this.sourceType));
+            return;
+        }
         List<Identifier> initialPlaylist;
         try {
             initialPlaylist = CPlaylistRepository.getPlaylist(playlistName, this.sourceType).orElseThrow(() -> new IOException("Missing playlist")).tracks();
@@ -581,7 +638,58 @@ public class CPlaylistScreen extends Screen {
         );
     }
 
+    private void renameConflict(String name, String replacement) {
+        if (this.readOnly || !(this.minecraft.gui.screen() instanceof CRenamePlaylistScreen owner)) return;
+        owner.setSaving(true);
+        CompletableFuture.runAsync(() -> {
+            try {
+                CPlaylistRepository.renameConflict(name, replacement, this.sourceType);
+            } catch (IOException exception) {
+                throw new CompletionException(exception);
+            }
+        }).whenCompleteAsync((unused, failure) -> {
+            owner.setSaving(false);
+            if (this.minecraft.gui.screen() != owner) return;
+            if (failure == null) {
+                this.minecraft.gui.setScreen(this);
+            } else {
+                Component message = Component.translatable("screen.custommusicclientsideplayer.error.rename_playlist_failed");
+                if (this.minecraft.player != null) this.minecraft.player.sendSystemMessage(message);
+                else CNotificationToast.show(this.minecraft, CNotificationToast.Kind.FAILURE, message, Component.empty());
+            }
+        }, this.minecraft);
+    }
+
+    private final class PlaylistConfirmation extends ConfirmScreen {
+        private MultiLineTextWidget description;
+
+        PlaylistConfirmation(BooleanConsumer action, Component message, Component confirm) {
+            super(action, Component.empty(), message, confirm,
+                Component.translatable("screen.custommusicclientsideplayer.config_playlists.cancel"));
+        }
+
+        @Override
+        protected MultiLineTextWidget addMessage() {
+            this.description = new MultiLineTextWidget(this.message, this.font).setMaxRows(15).setCentered(true);
+            return this.description;
+        }
+
+        @Override
+        protected void repositionElements() {
+            int available = this.width - 50;
+            this.description.setMaxWidth(available);
+            this.description.setMessage(CTextWrapper.multiline(CTextWrapper.wrap(this.font, this.message, available)));
+            super.repositionElements();
+        }
+
+        @Override
+        public void onClose() {
+            CPlaylistScreen.this.minecraft.gui.setScreen(CPlaylistScreen.this);
+        }
+    }
+
     private void onDeleteSelected() {
+        if (this.readOnly) return;
         CPlaylistRepository.PlaylistSummary selectedSummary = this.getSelectedSummary();
         if (selectedSummary == null || this.minecraft == null) {
             return;
@@ -593,23 +701,16 @@ public class CPlaylistScreen extends Screen {
             .append(Component.literal("\n"))
             .append(Component.literal("\"" + playlistName + "\"").withStyle(ChatFormatting.AQUA))
             .append(Component.translatable("screen.custommusicclientsideplayer.config_playlists.confirm_delete_line2"));
-        ConfirmScreen confirmScreen = new ConfirmScreen(
+        ConfirmScreen confirmScreen = new PlaylistConfirmation(
             shouldDelete -> {
                 this.minecraft.gui.setScreen(this);
                 if (shouldDelete) {
                     this.deleteSelectedPlaylist(playlistName);
                 }
             },
-            Component.empty(),
             message,
-            Component.translatable("screen.custommusicclientsideplayer.config_playlists.delete"),
-            Component.translatable("screen.custommusicclientsideplayer.config_playlists.cancel")
-        ) {
-            @Override
-            public void onClose() {
-                CPlaylistScreen.this.minecraft.gui.setScreen(CPlaylistScreen.this);
-            }
-        };
+            Component.translatable("screen.custommusicclientsideplayer.config_playlists.delete")
+        );
         this.minecraft.gui.setScreen(confirmScreen);
     }
 
@@ -635,6 +736,7 @@ public class CPlaylistScreen extends Screen {
     }
 
     private void onCreateNew() {
+        if (this.readOnly) return;
         if (this.minecraft == null) {
             return;
         }
@@ -643,6 +745,7 @@ public class CPlaylistScreen extends Screen {
     }
 
     private void onRecreateSelected() {
+        if (this.readOnly) return;
         CPlaylistRepository.PlaylistSummary selectedSummary = this.getSelectedSummary();
         if (selectedSummary == null || this.minecraft == null) {
             return;
@@ -653,29 +756,22 @@ public class CPlaylistScreen extends Screen {
             .append(Component.translatable("screen.custommusicclientsideplayer.config_playlists.confirm_recreate_line1"))
             .append(Component.literal(playlistName).withStyle(ChatFormatting.AQUA))
             .append(Component.translatable("screen.custommusicclientsideplayer.config_playlists.confirm_recreate_line2"));
-        ConfirmScreen confirmScreen = new ConfirmScreen(
+        ConfirmScreen confirmScreen = new PlaylistConfirmation(
             shouldRecreate -> {
                 this.minecraft.gui.setScreen(this);
                 if (shouldRecreate) {
                     this.recreateSelectedPlaylist(playlistName);
                 }
             },
-            Component.empty(),
             message,
-            Component.translatable("screen.custommusicclientsideplayer.config_playlists.recreate"),
-            Component.translatable("screen.custommusicclientsideplayer.config_playlists.cancel")
-        ) {
-            @Override
-            public void onClose() {
-                CPlaylistScreen.this.minecraft.gui.setScreen(CPlaylistScreen.this);
-            }
-        };
+            Component.translatable("screen.custommusicclientsideplayer.config_playlists.recreate")
+        );
         this.minecraft.gui.setScreen(confirmScreen);
     }
 
     private void recreateSelectedPlaylist(String playlistName) {
         try {
-            CPlaylistRepository.savePlaylist(playlistName, new CPlaylistData(this.sourceType, List.of(), System.currentTimeMillis()));
+            CPlaylistRepository.recreate(playlistName, this.sourceType);
         } catch (IOException exception) {
             if (this.minecraft.player != null) {
                 this.minecraft.player.sendSystemMessage(Component.translatable("screen.custommusicclientsideplayer.error.recreate_playlist_failed"));
@@ -690,7 +786,7 @@ public class CPlaylistScreen extends Screen {
     private void openViewPlaylistTracks(String playlistName) {
         List<Identifier> tracks;
         try {
-            tracks = CPlaylistRepository.getPlaylist(playlistName, this.sourceType).orElseThrow(() -> new IOException("Missing playlist")).tracks();
+            tracks = CPlaylistRepository.previewTracks(playlistName, this.sourceType);
         } catch (IOException exception) {
             if (this.minecraft.player != null) {
                 this.minecraft.player.sendSystemMessage(Component.translatable("screen.custommusicclientsideplayer.error.open_playlist_tracks_failed"));
@@ -703,11 +799,13 @@ public class CPlaylistScreen extends Screen {
     }
 
     private boolean canMovePlaylistUp(String playlistName) {
+        if (this.readOnly) return false;
         int index = this.findPlaylistIndex(playlistName);
         return index > 0;
     }
 
     private boolean canMovePlaylistDown(String playlistName) {
+        if (this.readOnly) return false;
         int index = this.findPlaylistIndex(playlistName);
         return index >= 0 && index < this.allSummaries.size() - 1;
     }
@@ -812,12 +910,12 @@ public class CPlaylistScreen extends Screen {
 
             @Override
             public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
-                guiGraphics.centeredText(this.screen.font, Component.translatable("screen.custommusicclientsideplayer.config_playlists.empty"), this.getX() + this.getWidth() / 2, this.getContentYMiddle() - 4, 0xFF808080);
+                guiGraphics.centeredText(this.screen.font, this.screen.loadFailed ? LOAD_FAILED : Component.translatable("screen.custommusicclientsideplayer.config_playlists.empty"), this.getX() + this.getWidth() / 2, this.getContentYMiddle() - 4, 0xFF808080);
             }
 
             @Override
             public Component getNarration() {
-                return Component.translatable("screen.custommusicclientsideplayer.config_playlists.empty_narration");
+                return this.screen.loadFailed ? LOAD_FAILED : Component.translatable("screen.custommusicclientsideplayer.config_playlists.empty_narration");
             }
         }
 
@@ -838,8 +936,16 @@ public class CPlaylistScreen extends Screen {
                 guiGraphics.blit(GuiPipeline.TEXTURED, LIST_ICON, this.getContentX(), this.getContentY(), 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
 
                 int textX = this.getContentX() + ICON_SIZE + 6;
-                CListNameRenderer.extract(guiGraphics, font,
-                    CTrackSourcePresentation.highlight(this.summary.name(), this.screen.searchPattern), 0xFFFFFFFF,
+                Component name = CTrackSourcePresentation.highlight(this.summary.name(), this.screen.searchPattern);
+                int color = switch (this.summary.status()) {
+                    case NORMAL -> 0xFFFFFFFF;
+                    case DAMAGED -> 0xFFFFAA00;
+                    case SOURCE_CONFLICT -> 0xFFFF5555;
+                };
+                if (this.summary.status() != PlaylistStatus.NORMAL) {
+                    name = Component.literal("* ").withStyle(ChatFormatting.ITALIC).append(name);
+                }
+                CListNameRenderer.extract(guiGraphics, font, name, color,
                     textX, this.getContentY() + 1, this.getContentRight(), this.screen.playlistSelectionList,
                     this.screen.playlistSelectionList.scrollBarX(), mouseX, mouseY);
                 guiGraphics.text(font, buildDescription(this.summary), textX, this.getContentY() + 12, 0xFF808080, false);

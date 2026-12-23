@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.track;
 
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;

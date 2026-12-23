@@ -1,15 +1,15 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.utils;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.network.chat.Component;
 
-final class CListNameRenderer {
+public final class CListNameRenderer {
     private CListNameRenderer() {
     }
 
-    static boolean extract(
+    public static boolean extract(
         GuiGraphicsExtractor graphics, Font font, Component name, int color,
         int x, int y, int rowRight, AbstractSelectionList<?> list, int scrollbarX,
         int mouseX, int mouseY

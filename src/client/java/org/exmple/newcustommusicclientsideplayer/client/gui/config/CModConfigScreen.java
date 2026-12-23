@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.config;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -28,6 +28,10 @@ import org.exmple.newcustommusicclientsideplayer.client.config.CModConfigEditSes
 import org.exmple.newcustommusicclientsideplayer.client.config.CModConfigRepository;
 import org.exmple.newcustommusicclientsideplayer.client.config.CModConfigTransferService;
 import org.exmple.newcustommusicclientsideplayer.client.config.CNowPlayingFeedbackMode;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CNotificationToast;
+import org.exmple.newcustommusicclientsideplayer.client.gui.dialog.CMessageDialogScreen;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CFileDialogUtil;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CTextWrapper;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackSourceType;
 
 public final class CModConfigScreen extends Screen {
@@ -202,7 +206,7 @@ public final class CModConfigScreen extends Screen {
                     this.editSession.draft().nowPlayingToastMode()
                 )
                 .withValues(CNowPlayingToastMode.values())
-                .withTooltip(mode -> mode == CNowPlayingToastMode.OFF ? null : Tooltip.create(
+                .withTooltip(mode -> mode == CNowPlayingToastMode.OFF ? null : CTextWrapper.tooltip(this.font,
                     Component.translatable("screen.custommusicclientsideplayer.mod_config.now_playing_toast."
                         + (mode == CNowPlayingToastMode.ON ? "on_tooltip" : "on_plus_tooltip"))
                 ))
@@ -245,7 +249,7 @@ public final class CModConfigScreen extends Screen {
         );
         this.keepPlayingInGameMenuButton = rows.addChild(
             CycleButton.onOffBuilder(this.editSession.draft().keepPlayingInGameMenu())
-                .withTooltip(enabled -> Tooltip.create(KEEP_PLAYING_IN_GAME_MENU_TOOLTIP))
+                .withTooltip(enabled -> CTextWrapper.tooltip(this.font, KEEP_PLAYING_IN_GAME_MENU_TOOLTIP))
                 .create(0, 0, OPTION_WIDTH, 20, KEEP_PLAYING_IN_GAME_MENU, (button, enabled) -> {
                     this.editSession.setKeepPlayingInGameMenu(enabled);
                     this.clearSaveError();
@@ -254,7 +258,7 @@ public final class CModConfigScreen extends Screen {
         );
         this.useModHotkeysInMenuButton = rows.addChild(
             CycleButton.onOffBuilder(this.editSession.draft().useModHotkeysInMenu())
-                .withTooltip(enabled -> Tooltip.create(Component.translatable(
+                .withTooltip(enabled -> CTextWrapper.tooltip(this.font, Component.translatable(
                     "screen.custommusicclientsideplayer.mod_config.use_mod_hotkeys_in_menu.tooltip",
                     NewcustommusicclientsideplayerClient.menuHotkeyToggleLabel())))
                 .create(0, 0, OPTION_WIDTH, 20, USE_MOD_HOTKEYS_IN_MENU, (button, enabled) -> {
@@ -269,7 +273,7 @@ public final class CModConfigScreen extends Screen {
                     this.editSession.draft().defaultTrackSource()
                 )
                 .withValues(CTrackSourceType.values())
-                .withTooltip(sourceType -> Tooltip.create(TRACK_SOURCE_TOOLTIP))
+                .withTooltip(sourceType -> CTextWrapper.tooltip(this.font, TRACK_SOURCE_TOOLTIP))
                 .create(0, 0, OPTION_WIDTH, 20, TRACK_SOURCE, (button, sourceType) -> {
                     this.editSession.setDefaultTrackSource(sourceType);
                     this.clearSaveError();
@@ -647,8 +651,7 @@ public final class CModConfigScreen extends Screen {
             editor.updateButtonStates();
             if (screen instanceof CDiscardChangesWarningScreen warning) {
                 if (editor.editSession.isDirty()) {
-                    warning.replaceListItems(CConfigDiscardChangeFormatter.format(
-                        editor.editSession.applied(), editor.editSession.draft()));
+                    warning.refreshChanges(editor.editSession.applied(), editor.editSession.draft());
                 } else {
                     editor.minecraft.gui.setScreen(editor);
                 }

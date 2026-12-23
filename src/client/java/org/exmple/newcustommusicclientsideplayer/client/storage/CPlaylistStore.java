@@ -2,11 +2,9 @@ package org.exmple.newcustommusicclientsideplayer.client.storage;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
@@ -22,14 +20,19 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.resources.Identifier;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository.BrowseResult;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository.PlaylistSummary;
+import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository.RecoveryNotice;
 
 final class CPlaylistStore {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson GSON = new GsonBuilder().serializeNulls().setPrettyPrinting().create();
     private final Path path;
     private CPlaylistStorageStatus status = new CPlaylistStorageStatus(CPlaylistStorageStatus.State.MISSING, List.of());
 
@@ -46,11 +49,55 @@ final class CPlaylistStore {
     }
 
     synchronized List<String> names(CTrackSourceType type) throws IOException {
-        return new ArrayList<>(read(type).rawPlaylists().keySet());
+        return List.copyOf(read(type).entries().keySet());
     }
 
-    synchronized Map<String, CPlaylistData> readablePlaylists(CTrackSourceType type) throws IOException {
-        return new LinkedHashMap<>(read(type).playlists());
+    synchronized List<PlaylistSummary> summaries(CTrackSourceType type) throws IOException {
+        return summaries(read(type));
+    }
+
+    private static List<PlaylistSummary> summaries(Document document) {
+        List<PlaylistSummary> result = new ArrayList<>();
+        document.entries().forEach((name, stored) -> {
+            CPlaylistEntry entry = stored.entry();
+            CPlaylistData data = entry.data();
+            result.add(new PlaylistSummary(name, data.tracks().size(), data.modifiedAt(), data.sourceType(), entry.status()));
+        });
+        return List.copyOf(result);
+    }
+
+    synchronized BrowseResult browse(CTrackSourceType type) throws IOException {
+        Document document = read(type);
+        if (document.damaged().isEmpty()) return new BrowseResult(summaries(document), false, false, null);
+
+        Path backup;
+        try {
+            backup = recoverGroups(document);
+        } catch (IOException | SecurityException failure) {
+            Document current = read(type);
+            RecoveryNotice failureNotice = current.damaged().isEmpty() ? null
+                : new RecoveryNotice(current.damaged(), this.path, false);
+            return new BrowseResult(summaries(current), failureNotice != null, current.damaged().contains(type), failureNotice);
+        }
+        Document current = read(type);
+        return new BrowseResult(summaries(current), !current.damaged().isEmpty(), current.damaged().contains(type),
+            new RecoveryNotice(document.damaged(), backup, true));
+    }
+
+    private Path recoverGroups(Document document) throws IOException {
+        Path directory = this.path.resolveSibling("recovery");
+        Files.createDirectories(directory);
+        Path backup = Files.createTempFile(directory, "playlists-" + System.currentTimeMillis() + "-", ".json");
+        Files.write(backup, document.original(), StandardOpenOption.WRITE, StandardOpenOption.SYNC);
+        if (!Arrays.equals(Files.readAllBytes(backup), document.original())) {
+            throw new CPlaylistStorageException(CPlaylistStorageException.Reason.ARCHIVE_CONFLICT);
+        }
+        verifyUnchanged(document.original());
+        for (CTrackSourceType damaged : document.damaged()) {
+            document.root().getAsJsonObject("playlists").add(damaged.name(), new JsonObject());
+        }
+        publish(document, false);
+        return backup;
     }
 
     synchronized JsonObject exportPlaylists() throws IOException {
@@ -59,100 +106,117 @@ final class CPlaylistStore {
 
     synchronized Optional<CPlaylistData> get(String name, CTrackSourceType type) throws IOException {
         Document document = read(type);
-        requireReadable(document, name);
-        return Optional.ofNullable(document.playlists().get(name));
+        StoredPlaylist stored = document.entries().get(name);
+        if (document.damaged().contains(type)) throw new CPlaylistStorageException(CPlaylistStorageException.Reason.READ_ONLY);
+        if (stored == null) return Optional.empty();
+        stored.requireEditable();
+        return Optional.of(stored.entry().data());
+    }
+
+    synchronized List<Identifier> previewTracks(String name, CTrackSourceType type) throws IOException {
+        return read(type).require(name).entry().data().tracks();
     }
 
     synchronized boolean create(String name, CTrackSourceType type) throws IOException {
-        Document document = read(type);
-        if (document.rawPlaylists().has(name)) {
-            return false;
-        }
-        put(document, name, new CPlaylistData(type, List.of(), System.currentTimeMillis()));
+        Document document = writable(type);
+        if (document.entries().containsKey(name) || document.rawPlaylists().has(name)) return false;
+        document.rawPlaylists().add(name, emptyPlaylist(type));
         publish(document, false);
         return true;
     }
 
+    private static JsonObject emptyPlaylist(CTrackSourceType type) {
+        return CPlaylistEntry.encode(new CPlaylistData(type, List.of(), System.currentTimeMillis()),
+            null, new CPlaylistIssues(null));
+    }
+
+    synchronized void recreate(String name, CTrackSourceType type) throws IOException {
+        Document document = writable(type);
+        StoredPlaylist stored = document.require(name);
+        CPlaylistData empty = new CPlaylistData(type, List.of(), System.currentTimeMillis());
+        document.replace(stored.key(), name, CPlaylistEntry.encode(empty, stored.raw(), new CPlaylistIssues(null)));
+        publish(document, false);
+    }
+
     synchronized void save(String name, CPlaylistData playlist) throws IOException {
-        Document document = read(playlist.sourceType());
-        requireReadable(document, name);
-        CPlaylistData existing = document.playlists().get(name);
-        if (existing != null && existing.sourceType() != playlist.sourceType()) {
-            throw new CPlaylistStorageException(CPlaylistStorageException.Reason.SOURCE_MISMATCH);
+        Document document = writable(playlist.sourceType());
+        StoredPlaylist stored = document.entries().get(name);
+        if (stored == null) {
+            if (document.rawPlaylists().has(name)) throw new CPlaylistStorageException(CPlaylistStorageException.Reason.NAME_CONFLICT);
+            document.rawPlaylists().add(name, CPlaylistEntry.encode(playlist, null, new CPlaylistIssues(null)));
+        } else {
+            stored.requireEditable();
+            document.replace(stored.key(), name, stored.encode(playlist));
         }
-        put(document, name, playlist);
         publish(document, false);
     }
 
     synchronized boolean delete(String name, CTrackSourceType type) throws IOException {
-        Document document = read(type);
-        requireReadable(document, name);
-        if (document.rawPlaylists().remove(name) == null) {
-            return false;
-        }
+        Document document = writable(type);
+        StoredPlaylist stored = document.entries().get(name);
+        if (stored == null) return false;
+        document.rawPlaylists().remove(stored.key());
         publish(document, false);
         return true;
     }
 
     synchronized void rename(String oldName, String newName, CPlaylistData playlist) throws IOException {
-        Document document = read(playlist.sourceType());
-        requireReadable(document, oldName);
-        CPlaylistData existing = document.playlists().get(oldName);
-        if (existing == null || existing.sourceType() != playlist.sourceType()) {
-            throw new CPlaylistStorageException(CPlaylistStorageException.Reason.SOURCE_MISMATCH);
-        }
-        if (!oldName.equals(newName) && document.rawPlaylists().has(newName)) {
-            throw new CPlaylistStorageException(CPlaylistStorageException.Reason.NAME_CONFLICT);
-        }
-        put(document, oldName, playlist);
-        if (!oldName.equals(newName)) {
-            JsonObject renamed = new JsonObject();
-            for (Map.Entry<String, JsonElement> entry : document.rawPlaylists().entrySet()) {
-                renamed.add(entry.getKey().equals(oldName) ? newName : entry.getKey(), entry.getValue());
-            }
-            document.root().getAsJsonObject("playlists").add(playlist.sourceType().name(), renamed);
-        }
+        Document document = writable(playlist.sourceType());
+        StoredPlaylist stored = document.require(oldName);
+        stored.requireEditable();
+        document.replace(stored.key(), newName, stored.encode(playlist));
+        publish(document, false);
+    }
+
+    synchronized void renameConflict(String name, String replacement, CTrackSourceType type) throws IOException {
+        Document document = writable(type);
+        StoredPlaylist stored = document.require(name);
+        if (!stored.entry().conflict()) throw new CPlaylistStorageException(CPlaylistStorageException.Reason.STORAGE_CHANGED);
+        document.replace(stored.key(), replacement, stored.raw());
         publish(document, false);
     }
 
     synchronized boolean move(String name, int offset, CTrackSourceType type) throws IOException {
-        Document document = read(type);
-        requireReadable(document, name);
+        Document document = writable(type);
         List<String> names = new ArrayList<>(document.rawPlaylists().keySet());
-        int current = names.indexOf(name);
+        String key = document.require(name).key();
+        int current = names.indexOf(key);
         long target = (long) current + offset;
-        if (current < 0 || offset == 0 || target < 0 || target >= names.size()) {
-            return false;
-        }
+        if (current < 0 || offset == 0 || target < 0 || target >= names.size()) return false;
         names.remove(current);
-        names.add((int) target, name);
+        names.add((int) target, key);
         JsonObject reordered = new JsonObject();
-        for (String entry : names) {
-            reordered.add(entry, document.rawPlaylists().get(entry));
-        }
+        for (String entry : names) reordered.add(entry, document.rawPlaylists().get(entry));
         document.root().getAsJsonObject("playlists").add(type.name(), reordered);
         publish(document, false);
         return true;
     }
 
     synchronized void importPlaylists(List<CPlaylistRepository.ImportPlaylist> playlists) throws IOException {
-        Document document = read(CTrackSourceType.SOUND_EVENT);
-        for (CPlaylistRepository.ImportPlaylist playlist : playlists) {
-            Document group = view(document, playlist.sourceType());
-            if (group.rawPlaylists().has(playlist.name())) {
-                throw new CPlaylistStorageException(CPlaylistStorageException.Reason.NAME_CONFLICT);
+        Document document = writable(CTrackSourceType.SOUND_EVENT);
+        for (CTrackSourceType type : CTrackSourceType.values()) {
+            List<CPlaylistRepository.ImportPlaylist> additions = playlists.stream().filter(p -> p.sourceType() == type).toList();
+            if (additions.isEmpty()) continue;
+            Document group = type == document.type() ? document : document.view(type);
+            for (var playlist : additions) {
+                if (group.entries().containsKey(playlist.name()) || group.rawPlaylists().has(playlist.name())) {
+                    throw new CPlaylistStorageException(CPlaylistStorageException.Reason.NAME_CONFLICT);
+                }
+                JsonObject entry = playlist.document();
+                if (entry == null) {
+                    CPlaylistData data = new CPlaylistData(type, playlist.tracks(), playlist.modifiedAt());
+                    entry = CPlaylistEntry.encode(data, null, new CPlaylistIssues(null));
+                }
+                group.rawPlaylists().add(playlist.name(), entry);
             }
-            put(group, playlist.name(), new CPlaylistData(playlist.sourceType(), playlist.tracks(), playlist.modifiedAt()));
         }
         if (!playlists.isEmpty()) publish(document, false);
     }
 
-    private static Document view(Document document, CTrackSourceType type) throws IOException {
-        JsonObject groups = document.root().getAsJsonObject("playlists");
-        JsonElement raw = groups.get(type.name());
-        if (raw == null) groups.add(type.name(), new JsonObject());
-        else if (!(raw instanceof JsonObject)) throw new CPlaylistStorageException(CPlaylistStorageException.Reason.INVALID_DATA);
-        return new Document(document.root(), new LinkedHashMap<>(), document.original(), type, document.version());
+    private Document writable(CTrackSourceType type) throws IOException {
+        Document document = read(type);
+        if (!document.damaged().isEmpty()) throw new CPlaylistStorageException(CPlaylistStorageException.Reason.READ_ONLY);
+        return document;
     }
 
     private Document read(CTrackSourceType type) throws IOException {
@@ -181,7 +245,7 @@ final class CPlaylistStore {
             root.addProperty("formatVersion", CPlaylistFormat.CURRENT_VERSION);
             root.add("playlists", new JsonObject());
             this.status = new CPlaylistStorageStatus(CPlaylistStorageStatus.State.MISSING, List.of());
-            return view(new Document(root, new LinkedHashMap<>(), null, type, CPlaylistFormat.CURRENT_VERSION), type);
+            return new Document(root, null, type, CPlaylistFormat.CURRENT_VERSION, 0);
         }
         if (!attributes.isRegularFile()) {
             throw new IOException("Unreadable storage");
@@ -216,12 +280,11 @@ final class CPlaylistStore {
                 if (!groups.has(source.name())) groups.add(source.name(), new JsonObject());
                 JsonElement value = entry.getValue();
                 if (version == 1) {
-                    CPlaylistData parsedPlaylist = parse(value, version, fallbackTime);
-                    if (parsedPlaylist != null) {
+                    if (value instanceof JsonObject || value.isJsonArray()) {
                         JsonObject migrated = value instanceof JsonObject object ? object : new JsonObject();
-                        if (value instanceof JsonArray) migrated.add("tracks", value);
+                        if (value.isJsonArray()) migrated.add("tracks", value);
                         migrated.addProperty("sourceType", source.name());
-                        migrated.addProperty("modifiedAt", parsedPlaylist.modifiedAt());
+                        if (!migrated.has("modifiedAt")) migrated.addProperty("modifiedAt", fallbackTime);
                         value = migrated;
                     }
                 }
@@ -230,71 +293,15 @@ final class CPlaylistStore {
             if (!unknown.isEmpty()) groups.add("UNKNOWN_LEGACY", unknown);
             root.add("playlists", groups);
             root.addProperty("formatVersion", CPlaylistFormat.CURRENT_VERSION);
-            publish(new Document(root, new LinkedHashMap<>(), original, type, version), true);
+            publish(new Document(root, original, type, version, fallbackTime), true);
             return readDocument(type);
         }
-        Document document = view(new Document(root, new LinkedHashMap<>(), original, type, version), type);
-        List<String> unreadable = new ArrayList<>();
-        for (Map.Entry<String, JsonElement> entry : document.rawPlaylists().entrySet()) {
-            CPlaylistData playlist = parse(entry.getValue(), version, fallbackTime);
-            if (playlist == null || playlist.sourceType() != type) unreadable.add(entry.getKey());
-            else document.playlists().put(entry.getKey(), playlist);
-        }
-        this.status = new CPlaylistStorageStatus(unreadable.isEmpty()
-            ? CPlaylistStorageStatus.State.READY : CPlaylistStorageStatus.State.PARTIAL, unreadable);
+        Document document = new Document(root, original, type, version, fallbackTime);
+        List<String> conflicts = document.entries().entrySet().stream()
+            .filter(entry -> entry.getValue().entry().conflict()).map(Map.Entry::getKey).toList();
+        this.status = new CPlaylistStorageStatus(!document.damaged().isEmpty() ? CPlaylistStorageStatus.State.READ_ONLY
+            : conflicts.isEmpty() ? CPlaylistStorageStatus.State.READY : CPlaylistStorageStatus.State.PARTIAL, conflicts);
         return document;
-    }
-
-    private static CPlaylistData parse(JsonElement element, int version, long fallbackTime) {
-        CTrackSourceType type = CPlaylistFormat.sourceType(element, version);
-        if (type == null) {
-            return null;
-        }
-        JsonArray tracks;
-        long modifiedAt = fallbackTime;
-        if (version == 1 && element instanceof JsonArray array) {
-            tracks = array;
-        } else if (element instanceof JsonObject object && object.get("tracks") instanceof JsonArray array) {
-            tracks = array;
-            if (object.get("modifiedAt") instanceof JsonPrimitive value && value.isNumber()) {
-                try {
-                    long timestamp = value.getAsBigDecimal().longValueExact();
-                    if (timestamp >= 0) {
-                        modifiedAt = timestamp;
-                    }
-                } catch (ArithmeticException | NumberFormatException ignored) {
-                }
-            }
-        } else {
-            return null;
-        }
-        List<Identifier> identifiers = new ArrayList<>();
-        for (JsonElement track : tracks) {
-            if (track instanceof JsonPrimitive value && value.isString()) {
-                Identifier id = Identifier.tryParse(value.getAsString());
-                if (type.accepts(id)) {
-                    identifiers.add(id);
-                }
-            }
-        }
-        return new CPlaylistData(type, identifiers, modifiedAt);
-    }
-
-    private static void requireReadable(Document document, String name) throws CPlaylistStorageException {
-        if (document.rawPlaylists().has(name) && !document.playlists().containsKey(name)) {
-            throw new CPlaylistStorageException(CPlaylistStorageException.Reason.UNREADABLE_PLAYLIST);
-        }
-    }
-
-    private static void put(Document document, String name, CPlaylistData playlist) {
-        JsonElement existing = document.rawPlaylists().get(name);
-        JsonObject object = existing instanceof JsonObject old ? old.deepCopy() : new JsonObject();
-        object.addProperty("sourceType", playlist.sourceType().name());
-        JsonArray tracks = new JsonArray();
-        playlist.tracks().forEach(id -> tracks.add(id.toString()));
-        object.add("tracks", tracks);
-        object.addProperty("modifiedAt", playlist.modifiedAt());
-        document.rawPlaylists().add(name, object);
     }
 
     private void publish(Document document, boolean migration) throws IOException {
@@ -344,9 +351,69 @@ final class CPlaylistStore {
         }
     }
 
-    private record Document(JsonObject root, LinkedHashMap<String, CPlaylistData> playlists, byte[] original, CTrackSourceType type, int version) {
+    private record StoredPlaylist(String key, JsonElement raw, CPlaylistEntry entry) {
+        void requireEditable() throws CPlaylistStorageException {
+            if (entry.conflict()) throw new CPlaylistStorageException(CPlaylistStorageException.Reason.SOURCE_MISMATCH);
+        }
+
+        JsonObject encode(CPlaylistData playlist) {
+            return CPlaylistEntry.encode(playlist, raw, entry.issues());
+        }
+    }
+
+    private record Document(JsonObject root, byte[] original, CTrackSourceType type, int version, long fallbackTime,
+                            Set<CTrackSourceType> damaged, Map<String, StoredPlaylist> entries) {
+        Document(JsonObject root, byte[] original, CTrackSourceType type, int version, long fallbackTime) {
+            this(root, original, type, version, fallbackTime, EnumSet.noneOf(CTrackSourceType.class), new LinkedHashMap<>());
+            JsonObject groups = root.getAsJsonObject("playlists");
+            for (CTrackSourceType source : CTrackSourceType.values()) {
+                if (groups.has(source.name()) && !groups.get(source.name()).isJsonObject()) damaged.add(source);
+            }
+            if (damaged.contains(type)) return;
+            if (!groups.has(type.name())) return;
+            JsonObject raw = rawPlaylists();
+            CPlaylistNames names = new CPlaylistNames(List.of(), raw.keySet());
+            raw.entrySet().forEach(item -> {
+                String key = item.getKey();
+                CPlaylistEntry entry = CPlaylistEntry.parse(key, item.getValue(), type, CPlaylistFormat.CURRENT_VERSION, fallbackTime);
+                entries.put(names.allocate(key), new StoredPlaylist(key, item.getValue(), entry));
+            });
+        }
+
+        Document view(CTrackSourceType source) {
+            return new Document(root, original, source, version, fallbackTime);
+        }
+
         JsonObject rawPlaylists() {
-            return this.root.getAsJsonObject("playlists").getAsJsonObject(this.type.name());
+            JsonObject groups = root.getAsJsonObject("playlists");
+            if (!groups.has(type.name())) groups.add(type.name(), new JsonObject());
+            return groups.getAsJsonObject(type.name());
+        }
+
+        StoredPlaylist require(String name) throws CPlaylistStorageException {
+            StoredPlaylist stored = entries.get(name);
+            if (stored == null) throw new CPlaylistStorageException(CPlaylistStorageException.Reason.UNREADABLE_PLAYLIST);
+            return stored;
+        }
+
+        void replace(String key, String name, JsonElement value) throws CPlaylistStorageException {
+            if (name.isBlank() || CPlaylistNames.tooLong(name)) {
+                throw new CPlaylistStorageException(CPlaylistStorageException.Reason.INVALID_DATA);
+            }
+            if ((entries.containsKey(name) && !entries.get(name).key().equals(key))
+                || (!name.equals(key) && rawPlaylists().has(name))) {
+                throw new CPlaylistStorageException(CPlaylistStorageException.Reason.NAME_CONFLICT);
+            }
+            if (key.equals(name)) {
+                rawPlaylists().add(name, value);
+                return;
+            }
+            JsonObject renamed = new JsonObject();
+            rawPlaylists().entrySet().forEach(item -> {
+                if (item.getKey().equals(key)) renamed.add(name, value);
+                else renamed.add(item.getKey(), item.getValue());
+            });
+            root.getAsJsonObject("playlists").add(type.name(), renamed);
         }
     }
 }

@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.component;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;

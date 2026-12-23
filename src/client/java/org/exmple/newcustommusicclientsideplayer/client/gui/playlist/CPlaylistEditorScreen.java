@@ -1,11 +1,11 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.playlist;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.regex.Pattern;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -28,6 +28,9 @@ import net.minecraft.sounds.SoundEvents;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownGeometry.ExpansionDirection;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownScreenCoordinator;
 import org.exmple.newcustommusicclientsideplayer.client.gui.component.CDropdownSelector;
+import org.exmple.newcustommusicclientsideplayer.client.gui.component.CNotificationToast;
+import org.exmple.newcustommusicclientsideplayer.client.gui.track.CTrackSourcePresentation;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CListNameRenderer;
 import org.exmple.newcustommusicclientsideplayer.client.playback.CPlaybackController;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CPlaylistRepository;
 import org.exmple.newcustommusicclientsideplayer.client.storage.CTrackNameRepository;
@@ -78,6 +81,8 @@ public class CPlaylistEditorScreen extends Screen {
     private EditBox searchBox;
     private CDropdownSelector<String> namespaceSelector;
     private Button renamePlaylistButton;
+    private Button doneButton;
+    private boolean saveInProgress;
     private IdentifierSelectionList availableSoundList;
     private IdentifierSelectionList playlistSoundList;
 
@@ -156,7 +161,8 @@ public class CPlaylistEditorScreen extends Screen {
             )
         );
         this.renamePlaylistButton = footer.addChild(Button.builder(Component.translatable("screen.custommusicclientsideplayer.rename_playlist.title"), button -> this.openRenameScreen()).width(130).build());
-        footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> this.onDoneClicked()).build());
+        this.doneButton = footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> this.onDoneClicked()).build());
+        this.updateSaveButtons();
 
         this.layout.visitWidgets(guiEventListener -> this.addRenderableWidget(guiEventListener));
 
@@ -191,6 +197,9 @@ public class CPlaylistEditorScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (this.saveInProgress) {
+            return;
+        }
         this.dropdownCoordinator.closeAll();
         this.minecraft.gui.setScreen(this.parent);
     }
@@ -273,34 +282,16 @@ public class CPlaylistEditorScreen extends Screen {
     }
 
     private void onDoneClicked() {
-        if (this.minecraft == null) {
+        if (this.minecraft == null || this.minecraft.gui.screen() != this || this.saveInProgress) {
             return;
         }
 
         if (!this.hasPlaylistChanged()) {
-            this.minecraft.gui.setScreen(this.parent);
+            this.onClose();
             return;
         }
 
-        List<Identifier> snapshot = List.copyOf(this.playlist);
-        CompletableFuture.runAsync(() -> {
-            try {
-                this.saveAction.save(snapshot);
-            } catch (Exception exception) {
-                throw new RuntimeException(exception);
-            }
-        }).whenComplete((unused, throwable) -> this.minecraft.execute(() -> {
-            if (throwable != null && this.minecraft.player != null) {
-                this.minecraft.player.sendSystemMessage(Component.translatable("screen.custommusicclientsideplayer.error.save_playlist_failed"));
-                this.minecraft.gui.setScreen(this.parent);
-                return;
-            }
-
-            this.minecraft.reloadResourcePacks().whenComplete((ignored, reloadThrowable) -> this.minecraft.execute(() -> {
-                this.onSavedSuccess.run();
-                this.minecraft.gui.setScreen(this.parent);
-            }));
-        }));
+        this.submitSave(this, this.saveAction, "screen.custommusicclientsideplayer.error.save_playlist_failed");
     }
 
     private boolean hasPlaylistChanged() {
@@ -308,7 +299,7 @@ public class CPlaylistEditorScreen extends Screen {
     }
 
     private void openRenameScreen() {
-        if (this.minecraft == null) {
+        if (this.minecraft == null || this.minecraft.gui.screen() != this || this.saveInProgress) {
             return;
         }
 
@@ -316,34 +307,59 @@ public class CPlaylistEditorScreen extends Screen {
     }
 
     private void onRenameConfirmed(String newPlaylistName) {
-        if (this.minecraft == null) {
+        if (!(this.minecraft.gui.screen() instanceof CRenamePlaylistScreen renameScreen) || this.saveInProgress) {
             return;
         }
 
+        this.submitSave(renameScreen, tracks -> CPlaylistRepository.renamePlaylist(
+            this.playlistName, newPlaylistName, new CPlaylistData(this.sourceType, tracks, System.currentTimeMillis())
+        ), "screen.custommusicclientsideplayer.error.rename_playlist_failed");
+    }
+
+    private void updateSaveButtons() {
+        this.doneButton.active = !this.saveInProgress;
+        this.renamePlaylistButton.active = !this.saveInProgress;
+    }
+
+    private void setSaving(Screen owner, boolean saving) {
+        this.saveInProgress = saving;
+        this.updateSaveButtons();
+        if (owner instanceof CRenamePlaylistScreen renameScreen) {
+            renameScreen.setSaving(saving);
+        }
+    }
+
+    private void submitSave(Screen owner, SaveAction action, String failureKey) {
         List<Identifier> snapshot = List.copyOf(this.playlist);
+        this.setSaving(owner, true);
         CompletableFuture.runAsync(() -> {
             try {
-                CPlaylistRepository.renamePlaylist(this.playlistName, newPlaylistName, new CPlaylistData(this.sourceType, snapshot, System.currentTimeMillis()));
-            } catch (IOException exception) {
-                throw new RuntimeException(exception);
+                action.save(snapshot);
+            } catch (Exception exception) {
+                throw new CompletionException(exception);
             }
-        }).whenComplete((unused, throwable) -> this.minecraft.execute(() -> {
-            if (throwable != null) {
-                if (this.minecraft.player != null) {
-                    this.minecraft.player.sendSystemMessage(Component.translatable("screen.custommusicclientsideplayer.error.rename_playlist_failed"));
-                }
-
-                this.minecraft.gui.setScreen(this);
+        }).whenCompleteAsync((unused, failure) -> {
+            this.setSaving(owner, false);
+            if (this.minecraft.gui.screen() != owner) {
                 return;
             }
 
-            this.minecraft.reloadResourcePacks().whenComplete((ignored, reloadThrowable) -> this.minecraft.execute(() -> {
-                this.onSavedSuccess.run();
-                this.minecraft.gui.setScreen(this.parent);
-            }));
-        }));
-    }
+            if (failure != null) {
+                Component message = Component.translatable(failureKey);
+                if (this.minecraft.player != null) {
+                    this.minecraft.player.sendSystemMessage(message);
+                } else {
+                    CNotificationToast.show(this.minecraft, CNotificationToast.Kind.FAILURE, message, Component.empty());
+                }
+                return;
+            }
 
+            this.onSavedSuccess.run();
+            if (this.minecraft.gui.screen() == owner) {
+                this.minecraft.gui.setScreen(this.parent);
+            }
+        }, this.minecraft);
+    }
 
     private void reloadLists() {
         if (this.availableSoundList == null || this.playlistSoundList == null) {
@@ -661,7 +677,7 @@ public class CPlaylistEditorScreen extends Screen {
                 }
 
                 boolean showHoverOverlay = !this.list.minecraft.getLastInputType().isMouse() || hovered || this.list.getSelected() == this && this.list.isFocused();
-                if (showHoverOverlay) {
+                if (showHoverOverlay && !this.list.screen.saveInProgress) {
                     guiGraphics.fill(this.getContentX(), this.getContentY(), this.getContentX() + 32, this.getContentY() + 32, -1601138544);
                     int localX = mouseX - this.getContentX();
                     int localY = mouseY - this.getContentY();
@@ -705,6 +721,9 @@ public class CPlaylistEditorScreen extends Screen {
 
             @Override
             public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+                if (this.list.screen.saveInProgress) {
+                    return true;
+                }
                 int localX = (int)event.x() - this.getContentX();
                 int localY = (int)event.y() - this.getContentY();
 

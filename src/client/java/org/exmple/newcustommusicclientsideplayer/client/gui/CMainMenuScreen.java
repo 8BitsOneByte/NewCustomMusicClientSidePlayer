@@ -12,6 +12,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.exmple.newcustommusicclientsideplayer.client.bootstrap.NewcustommusicclientsideplayerClient;
+import org.exmple.newcustommusicclientsideplayer.client.gui.config.CModConfigScreen;
+import org.exmple.newcustommusicclientsideplayer.client.gui.playlist.CPlaylistScreen;
+import org.exmple.newcustommusicclientsideplayer.client.gui.track.CSingleTrackScreen;
 import org.exmple.newcustommusicclientsideplayer.client.gui.update.CUpdateBadgeRenderer;
 import org.exmple.newcustommusicclientsideplayer.client.gui.update.CUpdateTooltipBuilder;
 import org.exmple.newcustommusicclientsideplayer.client.update.CUpdateChecker;
@@ -72,6 +75,7 @@ public final class CMainMenuScreen extends Screen {
         adder.addChild(Button.builder(SOURCE, ConfirmLinkScreen.confirmLink(this, SOURCE_URL)).width(LINK_BUTTON_WIDTH).build());
         adder.addChild(Button.builder(REPORT_BUGS, ConfirmLinkScreen.confirmLink(this, REPORT_BUGS_URL)).width(LINK_BUTTON_WIDTH).build());
         this.modrinthButton = Button.builder(MODRINTH, ConfirmLinkScreen.confirmLink(this, MODRINTH_URL)).width(LINK_BUTTON_WIDTH).build();
+        this.updateStatus = null;
         this.synchronizeModrinthUpdateDisplay();
         adder.addChild(this.modrinthButton);
         adder.addChild(Button.builder(GITHUB, ConfirmLinkScreen.confirmLink(this, GITHUB_URL)).width(LINK_BUTTON_WIDTH).build());
@@ -140,8 +144,7 @@ public final class CMainMenuScreen extends Screen {
     /**
      * Synchronizes the button before its render state is extracted so an asynchronous checker result,
      * or an Apply action that disables checks, affects the badge and tooltip in the same frame. Status
-     * instances are immutable and replaced on transitions, so the tooltip is rebuilt only when the
-     * checker publishes a different instance.
+     * instances are immutable and replaced on transitions.
      */
     private void synchronizeModrinthUpdateDisplay() {
         CUpdateStatus currentStatus = CUpdateChecker.getStatus();

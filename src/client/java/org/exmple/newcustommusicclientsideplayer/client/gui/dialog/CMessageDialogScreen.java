@@ -1,4 +1,4 @@
-package org.exmple.newcustommusicclientsideplayer.client.gui;
+package org.exmple.newcustommusicclientsideplayer.client.gui.dialog;
 
 import java.util.List;
 import java.util.Objects;
@@ -16,15 +16,16 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
+import org.exmple.newcustommusicclientsideplayer.client.gui.utils.CTextWrapper;
 import org.jspecify.annotations.Nullable;
 
 public class CMessageDialogScreen extends Screen {
     private static final int MESSAGE_MARGIN = 100;
-    private static final int MESSAGE_PADDING = 12;
+    protected static final int MESSAGE_PADDING = 12;
     private static final int LAYOUT_SPACING = 8;
     private static final int DOUBLE_BUTTON_WIDTH = 150;
     private static final int BUTTON_SPACING = 8;
-    private static final int MAX_VISIBLE_LIST_ROWS = 12;
+    protected static final int MAX_VISIBLE_LIST_ROWS = 12;
     private static final int LIST_ROW_HEIGHT = 12;
 
     private final Screen parent;
@@ -40,7 +41,8 @@ public class CMessageDialogScreen extends Screen {
     private MessageLineList messageLineList;
     private StringWidget subtitleWidget;
     private Button primaryButtonWidget;
-    private List<FormattedCharSequence> wrappedMessageLines = List.of();
+    private int wrappedWidth;
+    private int lineCount;
 
     public CMessageDialogScreen(
         Screen parent,
@@ -64,11 +66,15 @@ public class CMessageDialogScreen extends Screen {
         this.secondaryAction = secondaryAction;
     }
 
-    Screen parentScreen() {
+    public final Screen parentScreen() {
         return this.parent;
     }
 
-    protected void replaceListItems(List<Component> items) {
+    protected final boolean hasSameListItems(List<Component> items) {
+        return this.listItems.equals(items);
+    }
+
+    protected final void replaceListItems(List<Component> items) {
         this.listItems = List.copyOf(items);
         this.rebuildWidgets();
     }
@@ -91,28 +97,7 @@ public class CMessageDialogScreen extends Screen {
             );
         }
 
-        this.wrappedMessageLines = this.wrappedMessageLines();
-        if (this.shouldScrollMessage()) {
-            this.messageLineList = content.addChild(new MessageLineList(
-                this.minecraft,
-                this.font,
-                this.messageWidth(),
-                this.messageHeight(),
-                this.wrappedMessageLines
-            ));
-        } else {
-            this.messageWidget = content.addChild(
-                new FittingMultiLineTextWidget(
-                    0,
-                    0,
-                    this.messageWidth(),
-                    this.messageHeight(),
-                    this.message(),
-                    this.font
-                ),
-                settings -> settings.padding(MESSAGE_PADDING)
-            );
-        }
+        this.addMessage(content);
 
         LinearLayout buttonRow = content.addChild(LinearLayout.horizontal().spacing(BUTTON_SPACING));
         if (this.secondaryButtonLabel == null || this.secondaryAction == null) {
@@ -134,18 +119,40 @@ public class CMessageDialogScreen extends Screen {
         }
     }
 
+    protected void addMessage(LinearLayout content) {
+        this.wrappedWidth = this.messageWidth();
+        List<Component> lines = CTextWrapper.wrap(this.font, this.message(), this.wrappedWidth - MESSAGE_PADDING * 2);
+        this.lineCount = lines.size();
+        if (this.shouldScrollMessage()) {
+            this.messageLineList = content.addChild(new MessageLineList(
+                this.minecraft,
+                this.font,
+                this.messageWidth(),
+                this.messageHeight(),
+                lines.stream().map(Component::getVisualOrderText).toList()
+            ));
+        } else {
+            this.messageWidget = content.addChild(
+                new FittingMultiLineTextWidget(
+                    0,
+                    0,
+                    this.messageWidth(),
+                    this.messageHeight(),
+                    CTextWrapper.multiline(lines),
+                    this.font
+                ),
+                settings -> settings.padding(MESSAGE_PADDING)
+            );
+        }
+    }
+
     @Override
     protected void repositionElements() {
-        if (this.messageWidget != null) {
-            this.messageWidget.setWidth(this.messageWidth());
-            this.messageWidget.setHeight(this.messageHeight());
-            this.messageWidget.minimizeHeight();
+        if ((this.messageWidget != null || this.messageLineList != null) && this.wrappedWidth != this.messageWidth()) {
+            this.rebuildWidgets();
+            return;
         }
-        if (this.messageLineList != null) {
-            this.wrappedMessageLines = this.wrappedMessageLines();
-            this.messageLineList.updateLines(this.wrappedMessageLines);
-            this.messageLineList.updateSize(this.messageWidth(), this.messageHeight());
-        }
+        if (this.messageWidget != null) this.messageWidget.minimizeHeight();
         this.layout.arrangeElements();
         FrameLayout.centerInRectangle(this.layout, this.getRectangle());
         this.centerSubtitleWidget();
@@ -188,7 +195,7 @@ public class CMessageDialogScreen extends Screen {
         return false;
     }
 
-    private int messageWidth() {
+    protected final int messageWidth() {
         return Math.max(DOUBLE_BUTTON_WIDTH, this.width - MESSAGE_MARGIN);
     }
 
@@ -197,7 +204,7 @@ public class CMessageDialogScreen extends Screen {
             return MAX_VISIBLE_LIST_ROWS * LIST_ROW_HEIGHT;
         }
 
-        int visibleRows = Math.max(1, this.wrappedMessageLines.size());
+        int visibleRows = Math.max(1, this.lineCount);
         return visibleRows * this.font.lineHeight + AbstractTextAreaWidget.DEFAULT_TOTAL_PADDING;
     }
 
@@ -208,10 +215,10 @@ public class CMessageDialogScreen extends Screen {
     }
 
     private boolean shouldScrollMessage() {
-        return this.wrappedMessageLines.size() > MAX_VISIBLE_LIST_ROWS;
+        return this.lineCount > MAX_VISIBLE_LIST_ROWS;
     }
 
-    private Component message() {
+    protected final Component message() {
         MutableComponent message = Component.empty().append(this.body);
         if (this.listTitle != null || !this.listItems.isEmpty()) {
             message.append("\n");
@@ -226,44 +233,8 @@ public class CMessageDialogScreen extends Screen {
         return message;
     }
 
-    private List<FormattedCharSequence> wrappedMessageLines() {
-        java.util.ArrayList<FormattedCharSequence> lines = new java.util.ArrayList<>();
-        for (Component line : this.logicalMessageLines()) {
-            List<FormattedCharSequence> wrapped = this.font.split(line, this.messageTextWidth());
-            if (wrapped.isEmpty()) {
-                lines.add(FormattedCharSequence.EMPTY);
-            } else {
-                lines.addAll(wrapped);
-            }
-        }
-
-        return lines;
-    }
-
-    private List<Component> logicalMessageLines() {
-        java.util.ArrayList<Component> lines = new java.util.ArrayList<>();
-        String[] bodyLines = this.body.getString().split("\n", -1);
-        for (String bodyLine : bodyLines) {
-            lines.add(Component.literal(bodyLine).withStyle(this.body.getStyle()));
-        }
-        if (this.listTitle != null || !this.listItems.isEmpty()) {
-            lines.add(Component.empty());
-        }
-        if (this.listTitle != null) {
-            lines.add(this.listTitle);
-        }
-        for (Component item : this.listItems) {
-            lines.add(this.formatListItem(item));
-        }
-        return lines;
-    }
-
     protected Component formatListItem(Component item) {
         return Component.empty().append("- ").append(item);
-    }
-
-    private int messageTextWidth() {
-        return this.messageWidth() - MESSAGE_PADDING * 2;
     }
 
     private static final class MessageLineList extends ObjectSelectionList<MessageLineList.Entry> {
