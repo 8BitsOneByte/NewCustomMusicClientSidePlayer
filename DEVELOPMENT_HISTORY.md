@@ -242,3 +242,9 @@ Times are in UTC+8. The 26.1.2 backport supplied the stream refill that later sh
 | Dec 10, 02:06 | Recorded the 1.6.1 stable source (`a6e93ef`) and the subsequent 1.6.2-snapshot1 changes (`d32e3d2`) in separate commits on `main`. The snapshot brought the 26.1.2 refill to 26.4 and used the client tick to advance playlists at the title screen. The English and Chinese tooltips dropped the old world-entry requirement. |
 | Dec 10, 02:13 | Published [1.6.2-snapshot1](https://modrinth.com/mod/new-custom-music-client-side-player/version/18Cv6KWm) for Minecraft 26.4 as an alpha. |
 | Dec 10, 02:22 | Published [1.3.5-beta1](https://modrinth.com/mod/new-custom-music-client-side-player/version/B0JVHWSN) for Minecraft 26.1.2 as a beta. Its refill keeps the current stream supplied during a world save. Automatic playlist advancement still waits for world entry, as described in its tooltip. |
+
+### Minecraft 26.1.x compatibility
+
+- Kept the development client and compile target on Minecraft 26.1.2. Gradle now tracks `minecraft_version_range` as a resource input and expands it to `26.1.x` in the Fabric manifest.
+- Matched the local 1.3.5-beta1 JAR to the Modrinth download by SHA-512. Only `depends.minecraft` differed when comparing its manifest with the expanded template.
+- Checked both declarations with Fabric Loader 0.19.2's version predicate. The published declaration matched only 26.1.2 in the test set. The new range accepted 26.1, 26.1.0, 26.1.1, 26.1.2, 26.1.3, 26.1.5 and 26.1.10, and rejected 26.0, 26.2, 26.2.1 and 26.10.
